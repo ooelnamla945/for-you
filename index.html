@@ -150,37 +150,75 @@ function apply(a, by){ // host only
 function save(){ if (role === "host") localStorage.setItem("bday_state_" + (room||"solo"), JSON.stringify(S)); }
 function load(){ try{ const j = localStorage.getItem("bday_state_" + (room||"solo")); if (j) S = JSON.parse(j); }catch(e){} }
 
-function startHost(){
+// Two phones on different networks (Qatar ↔ Egypt, mobile data) usually can't see each other directly,
+// so besides STUN we add a TURN relay. Open Relay's static-auth server takes time-limited credentials
+// made from its public shared secret (TURN REST API: user = "expiry:name", pass = base64(HMAC-SHA1)).
+async function iceServers(){
+  const list = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }, { urls: "stun:stun.relay.metered.ca:80" }];
+  try{
+    const user = (Math.floor(Date.now() / 1000) + 24 * 3600) + ":bday";
+    const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("openrelayprojectsecret"), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(user));
+    const cred = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    const h = "staticauth.openrelay.metered.ca";
+    list.push({ urls: [`turn:${h}:80`, `turn:${h}:80?transport=tcp`, `turn:${h}:443`, `turns:${h}:443?transport=tcp`], username: user, credential: cred });
+  }catch(e){ console.warn("no TURN", e); }
+  return list;
+}
+const roomId = () => CONFIG.peerPrefix + String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
+
+async function startHost(){
   load();
   if (solo){
     const sw = () => { status("solo test · playing as " + nameOf(role)); };
     $("status").onclick = () => { role = role === "host" ? "guest" : "host"; sw(); render(); };
     sw(); render(); return;
   }
-  peer = new Peer(CONFIG.peerPrefix + room);
-  peer.on("open", () => status("waiting for " + CONFIG.guestName + "…"));
-  peer.on("connection", c => {
-    conn = c;
-    c.on("open", () => { status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
-    c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
-    c.on("close", () => status("she left… waiting"));
-  });
-  peer.on("error", e => { status("network: " + e.type); if (e.type === "unavailable-id") toast("This room is already open on another device", 4000); });
-  peer.on("disconnected", () => peer.reconnect());
   render();
+  const open = async () => {
+    status("opening the room…");
+    peer = await newPeer(roomId());
+    peer.on("open", () => status("waiting for " + CONFIG.guestName + "…"));
+    peer.on("connection", c => {
+      c.on("open", () => { if (conn && conn !== c) try{ conn.close(); }catch(e){}
+        conn = c; status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
+      c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
+      c.on("close", () => { if (conn === c){ conn = null; status("she left… waiting"); } });
+      c.on("error", e => console.warn("conn", e));
+    });
+    peer.on("error", e => {
+      // after a reload the old room id can stay taken on the server for a short while: retry
+      if (e.type === "unavailable-id"){ status("re-opening the room…"); peer.destroy(); setTimeout(open, 4000); return; }
+      if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)){ status("network hiccup… retrying"); peer.destroy(); setTimeout(open, 3000); return; }
+      status("network: " + e.type);
+    });
+    peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+  };
+  open();
 }
-function startGuest(){
-  peer = new Peer();
+async function startGuest(){
+  render();
+  peer = await newPeer();
+  let tries = 0, timer = 0;
   const connect = () => {
-    status("connecting…");
-    conn = peer.connect(CONFIG.peerPrefix + room, { reliable: true });
-    conn.on("open", () => status("💞 connected"));
-    conn.on("data", m => { if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); } });
-    conn.on("close", () => { status("reconnecting…"); setTimeout(connect, 2000); });
+    clearTimeout(timer); tries++;
+    status(tries > 1 ? "connecting… (try " + tries + ")" : "connecting…");
+    if (conn) try{ conn.close(); }catch(e){}
+    const c = conn = peer.connect(roomId(), { reliable: true });
+    // if the link never opens (blocked network path), give up on it and try again
+    timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 15000);
+    c.on("open", () => { clearTimeout(timer); tries = 0; status("💞 connected"); });
+    c.on("data", m => { if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); } });
+    c.on("close", () => { if (conn === c){ status("reconnecting…"); clearTimeout(timer); timer = setTimeout(connect, 2000); } });
+    c.on("error", e => console.warn("conn", e));
   };
   peer.on("open", connect);
-  peer.on("error", e => { status(e.type === "peer-unavailable" ? CONFIG.hostName + " isn't online yet… retrying" : "network: " + e.type); if (e.type === "peer-unavailable") setTimeout(connect, 3000); });
-  render();
+  peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+  peer.on("error", e => {
+    if (e.type === "peer-unavailable"){ status(CONFIG.hostName + " isn't online yet… retrying"); clearTimeout(timer); timer = setTimeout(connect, 3000); return; }
+    status("network: " + e.type);
+  });
 }
 function onRemoteState(old){ render(); }
 
@@ -1069,7 +1107,20 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click();
 
 /* ================== BOOT ================== */
 resize();
-if (role === "host") startHost(); else if (role === "guest") startGuest(); else render();
+if (params.has("nettest")) netTest(); else if (role === "host") startHost(); else if (role === "guest") startGuest(); else render();
+// ?nettest=1 : checks whether this phone can reach the relay server (for debugging connection trouble)
+async function netTest(){
+  document.body.innerHTML = '<pre id="nt" style="color:#fff;padding:16px;white-space:pre-wrap;font:14px monospace">Testing the network… (10 s)</pre>';
+  const pc = new RTCPeerConnection({ iceServers: await iceServers() }), got = { host: 0, srflx: 0, relay: 0 }, errs = [];
+  pc.onicecandidate = e => { if (e.candidate){ const t = (e.candidate.candidate.match(/ typ (\w+)/) || [])[1]; if (t in got) got[t]++; } };
+  pc.onicecandidateerror = e => errs.push(e.errorCode + " " + (e.url || "") + " " + (e.errorText || ""));
+  pc.createDataChannel("t"); await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r => setTimeout(r, 10000));
+  document.getElementById("nt").textContent =
+    `Direct (local): ${got.host}\nPublic address (STUN): ${got.srflx}\nRelay (TURN): ${got.relay}\n\n` +
+    (got.relay ? "✅ Relay works: the two phones should be able to connect." : "❌ No relay: connection may fail between different networks.") +
+    (errs.length ? "\n\nErrors:\n" + [...new Set(errs)].slice(0, 8).join("\n") : "");
+}
 view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2;
 requestAnimationFrame(frame);
 </script>
