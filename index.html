@@ -19,6 +19,8 @@
   .screen.on{display:flex}
   input{font:18px "Courier New",monospace;padding:10px;width:100%;max-width:320px;border-radius:6px;border:0}
   #status{position:fixed;top:6px;left:8px;font-size:12px;opacity:.8;z-index:6}
+  #inviteBtn{white-space:nowrap;position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:6;display:none;padding:10px 18px;font-size:16px;background:#e86aa6;border-bottom-color:#a63d72;box-shadow:0 0 0 3px #fff3,0 6px 18px #0008;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 8px #e86aa600,0 6px 18px #0008}}
   #restartBtn{position:fixed;top:4px;right:52px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
   .ask{background:#241b3d;border:2px solid #5a4a8a;border-radius:12px;padding:18px;max-width:320px}.ask p{opacity:.85;line-height:1.4}
   #hideBtn{position:fixed;top:4px;right:6px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
@@ -88,6 +90,7 @@
 </div>
 <div id="status"></div>
 <button id="hideBtn" title="hide">✕</button>
+<button id="inviteBtn">📨 Invite Bassant</button>
 <button id="restartBtn" title="start over">↺</button>
 <div id="restartAsk" class="screen" style="background:rgba(10,6,20,.85);z-index:7"><div class="ask"><h3>Start over?</h3><p>Both of you go back to the first door with 50 🚀 each. All progress is lost.</p><div class="row"><button id="rsNo" style="background:#2c244b">Cancel</button><button id="rsYes" style="background:#c0392b">Restart</button></div></div></div>
 <div id="toast"></div>
@@ -185,13 +188,13 @@ async function startHost(){
   const open = async () => {
     status("opening the room…");
     peer = await newPeer(roomId());
-    peer.on("open", () => status("waiting for " + CONFIG.guestName + "…" + tag()));
+    peer.on("open", () => { status("waiting for " + CONFIG.guestName + "…" + tag()); if (!conn) $("inviteBtn").style.display = "block"; });
     peer.on("disconnected", () => { if (!conn) status("offline… reconnecting" + tag()); });
     peer.on("connection", c => {
       c.on("open", () => { if (conn && conn !== c) try{ conn.close(); }catch(e){}
-        conn = c; status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
+        conn = c; $("inviteBtn").style.display = "none"; status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
       c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
-      c.on("close", () => { if (conn === c){ conn = null; status("she left… waiting"); } });
+      c.on("close", () => { if (conn === c){ conn = null; status("she left… waiting" + tag()); if (!peer.disconnected) $("inviteBtn").style.display = "block"; } });
       c.on("error", e => console.warn("conn", e));
     });
     peer.on("error", e => {
@@ -1127,6 +1130,14 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click();
 
 /* ================== BOOT ================== */
 resize();
+$("inviteBtn").textContent = "📨 Invite " + CONFIG.guestName;
+$("inviteBtn").onclick = async () => {
+  // her link always points at the room that is open right now
+  const url = location.origin + location.pathname + "?room=" + roomCode();
+  try{ if (navigator.share){ await navigator.share({ title: "For you 💌", text: "Open this 💌", url }); return; } }catch(e){ if (e.name === "AbortError") return; }
+  try{ await navigator.clipboard.writeText(url); toast("Her link is copied. Paste it to her 💌", 2600); }
+  catch(e){ prompt("Send her this link:", url); }
+};
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
 $("rsNo").onclick = () => $("restartAsk").classList.remove("on");
 $("rsYes").onclick = () => { $("restartAsk").classList.remove("on"); act({ t: "restart" }); };
