@@ -169,7 +169,9 @@ async function iceServers(){
   }catch(e){ console.warn("no TURN", e); }
   return list;
 }
-const roomId = () => CONFIG.peerPrefix + String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const roomId = () => CONFIG.peerPrefix + roomCode();
+const tag = () => " · room " + roomCode();
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
@@ -183,7 +185,8 @@ async function startHost(){
   const open = async () => {
     status("opening the room…");
     peer = await newPeer(roomId());
-    peer.on("open", () => status("waiting for " + CONFIG.guestName + "…"));
+    peer.on("open", () => status("waiting for " + CONFIG.guestName + "…" + tag()));
+    peer.on("disconnected", () => { if (!conn) status("offline… reconnecting" + tag()); });
     peer.on("connection", c => {
       c.on("open", () => { if (conn && conn !== c) try{ conn.close(); }catch(e){}
         conn = c; status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
@@ -200,6 +203,11 @@ async function startHost(){
     peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
   };
   open();
+  // phones freeze background tabs and drop the link to the server: come back online when the game is shown again
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !peer) return;
+    if (peer.destroyed) open(); else if (peer.disconnected) peer.reconnect();
+  });
 }
 async function startGuest(){
   render();
@@ -207,7 +215,7 @@ async function startGuest(){
   let tries = 0, timer = 0;
   const connect = () => {
     clearTimeout(timer); tries++;
-    status(tries > 1 ? "connecting… (try " + tries + ")" : "connecting…");
+    status((tries > 1 ? "connecting… (try " + tries + ")" : "connecting…") + tag());
     if (conn) try{ conn.close(); }catch(e){}
     const c = conn = peer.connect(roomId(), { reliable: true });
     // if the link never opens (blocked network path), give up on it and try again
@@ -218,9 +226,10 @@ async function startGuest(){
     c.on("error", e => console.warn("conn", e));
   };
   peer.on("open", connect);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && peer.disconnected && !peer.destroyed) peer.reconnect(); });
   peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
   peer.on("error", e => {
-    if (e.type === "peer-unavailable"){ status(CONFIG.hostName + " isn't online yet… retrying"); clearTimeout(timer); timer = setTimeout(connect, 3000); return; }
+    if (e.type === "peer-unavailable"){ status(CONFIG.hostName + " isn't online yet… retrying" + tag()); clearTimeout(timer); timer = setTimeout(connect, 3000); return; }
     status("network: " + e.type);
   });
 }
