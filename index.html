@@ -19,6 +19,8 @@
   .screen.on{display:flex}
   input{font:18px "Courier New",monospace;padding:10px;width:100%;max-width:320px;border-radius:6px;border:0}
   #status{position:fixed;top:6px;left:8px;font-size:12px;opacity:.8;z-index:6}
+  #restartBtn{position:fixed;top:4px;right:52px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
+  .ask{background:#241b3d;border:2px solid #5a4a8a;border-radius:12px;padding:18px;max-width:320px}.ask p{opacity:.85;line-height:1.4}
   #hideBtn{position:fixed;top:4px;right:6px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
   #toast{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);background:#000c;padding:14px 18px;border-radius:8px;display:none;z-index:7;font-size:18px}
   /* neutral cover screen */
@@ -86,6 +88,8 @@
 </div>
 <div id="status"></div>
 <button id="hideBtn" title="hide">✕</button>
+<button id="restartBtn" title="start over">↺</button>
+<div id="restartAsk" class="screen" style="background:rgba(10,6,20,.85);z-index:7"><div class="ask"><h3>Start over?</h3><p>Both of you go back to the first door with 50 🚀 each. All progress is lost.</p><div class="row"><button id="rsNo" style="background:#2c244b">Cancel</button><button id="rsYes" style="background:#c0392b">Restart</button></div></div></div>
 <div id="toast"></div>
 <div id="game"></div>
 
@@ -226,6 +230,10 @@ function onRemoteState(old){ render(); }
 const GAMES = {}; // mini-games register here: GAMES[name] = {init(), reduce(a,by), view(el)}
 function reducer(a, by){
   switch (a.t){
+    case "restart": {          // Omar only: back to the first door, 50 rockets each
+      if (by !== "host") return false;
+      const v = S.v; S = fresh(); S.v = v; S.fx = { kind: "restart", id: v }; return;
+    }
     case "walk":
       if (!canWalk()) return false;
       S.at++; return;
@@ -1046,6 +1054,7 @@ function render(){
   if (S.fx && (!lastFx || lastFx !== S.fx.id)){
     lastFx = S.fx.id;
     if (S.fx.kind === "unlock"){ unlockAnim(); }
+    if (S.fx.kind === "restart"){ museumHold = 0; view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2; toast("Fresh start ✨"); }
     if (S.fx.kind === "rockets"){ launchRockets(S.fx.from, S.fx.to, S.fx.n); toast(`${nameOf(S.fx.to)} wins +${S.fx.n} 🚀`); }
   }
   $("lobby").classList.toggle("on", !role);
@@ -1060,6 +1069,8 @@ function render(){
     if (wait > 0){ g.classList.remove("on"); setTimeout(render, wait + 20); }
     else { g.classList.add("on"); museumView(g); }
   } else g.classList.remove("on");
+  if (S.scene !== "museum") delete g.dataset.museum;
+  $("restartBtn").style.display = role === "host" ? "" : "none";
 
   if (S.scene === "world"){
     const atFinal = S.at === 5, total = S.rockets.host + S.rockets.guest;
@@ -1107,6 +1118,9 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click();
 
 /* ================== BOOT ================== */
 resize();
+$("restartBtn").onclick = () => $("restartAsk").classList.add("on");
+$("rsNo").onclick = () => $("restartAsk").classList.remove("on");
+$("rsYes").onclick = () => { $("restartAsk").classList.remove("on"); act({ t: "restart" }); };
 if (params.has("nettest")) netTest(); else if (role === "host") startHost(); else if (role === "guest") startGuest(); else render();
 // ?nettest=1 : checks whether this phone can reach the relay server (for debugging connection trouble)
 async function netTest(){
