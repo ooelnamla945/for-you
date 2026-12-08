@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>For you</title>
+<style>
+  @font-face{font-family:px;src:local("Courier New")}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#1b1530;color:#fff;font-family:"Courier New",monospace;overflow:hidden;user-select:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  canvas{image-rendering:pixelated;width:100%;flex:1;min-height:0;display:block}
+  .bar{display:flex;gap:8px;padding:10px;justify-content:center;flex-wrap:wrap;background:#120e22}
+  button{font:bold 16px "Courier New",monospace;color:#fff;background:#6b4bd6;border:0;border-bottom:4px solid #3c2a80;padding:12px 16px;border-radius:6px}
+  button:active{transform:translateY(2px);border-bottom-width:2px}
+  button:disabled{opacity:.4}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:#1b1530;z-index:5}
+  .screen.on{display:flex}
+  input{font:18px "Courier New",monospace;padding:10px;width:100%;max-width:320px;border-radius:6px;border:0}
+  #status{position:fixed;top:6px;left:8px;font-size:12px;opacity:.8;z-index:6}
+  #hideBtn{position:fixed;top:4px;right:6px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
+  #toast{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);background:#000c;padding:14px 18px;border-radius:8px;display:none;z-index:7;font-size:18px}
+  /* neutral cover screen */
+  #cover{position:fixed;inset:0;background:#fff;color:#222;font-family:-apple-system,Segoe UI,Roboto,sans-serif;display:none;z-index:99;padding:0}
+  #cover.on{display:block}
+  #cover header{background:#f6f6f6;border-bottom:1px solid #ddd;padding:16px;font-size:20px;font-weight:600}
+  #cover .note{padding:14px 16px;border-bottom:1px solid #eee}
+  #cover .note b{display:block;font-size:16px}#cover .note span{color:#888;font-size:13px}
+  #game{position:fixed;inset:0;display:none;flex-direction:column;background:#1b1530;z-index:4;padding:44px 14px 14px;overflow:auto}
+  #game.on{display:flex}
+  #game{background:linear-gradient(rgba(22,12,38,.88),rgba(22,12,38,.92)),url(assets/bg/hall.jpg) center/cover}
+  #game h2{margin:10px 0}
+  .qs{font-weight:bold;font-size:18px;text-align:center}
+  .qc{opacity:.7;font-size:13px;margin-top:8px;text-align:center}
+  .qq{text-align:center;font-size:22px}
+  .qo{display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px;align-self:center}
+  .qw{text-align:center;min-height:1.4em}
+  .clues{font-size:17px;line-height:1.4;padding-left:22px;margin:6px 0}.clues li{margin:6px 0}
+  .row{display:flex;gap:8px;width:100%;max-width:420px;align-self:center}.row input{flex:1;max-width:none}
+  .tries{text-align:center;margin:8px 0;min-height:1.2em;font-size:14px}
+  .stickers{font-size:40px;text-align:center;margin:18px 0;letter-spacing:4px;line-height:1.3}
+  .stickers span{display:inline-block}.stickers.anim span{animation:pop .4s both}
+  @keyframes pop{from{transform:scale(0) rotate(-20deg)}to{transform:scale(1)}}
+  .mlist{font-size:14px;line-height:1.9;align-self:center}.mst{font-size:18px}
+  .cngrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;width:100%;max-width:420px;align-self:center;margin-top:6px}
+  .cn{background:#e9e1cf;color:#2a2238;border-bottom-color:#b5a98f;padding:11px 6px;font-size:16px;font-family:Tahoma,Arial,sans-serif}
+  .cn.f{color:#fff;border-bottom-color:#0003}.cn.miss{opacity:.55;text-decoration:line-through}.cn.bad{animation:shake .4s}
+  @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .clue{font-size:26px;font-weight:bold;text-align:center;margin-top:6px}
+  .boxes{font:bold 24px "Courier New",monospace;letter-spacing:.6em;text-align:center;padding:10px 4px 10px 14px;text-transform:uppercase}
+  .boxes.wrong{background:#ffd6d6;outline:3px solid #e03b3b;color:#a01010}
+  .puz{background:#2c244b;border-radius:8px;padding:12px;margin-top:10px;text-align:center;display:flex;flex-direction:column;gap:8px}
+  #pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:12px}#pad button{padding:16px 0;font-size:22px}
+  .mus{display:flex;flex-direction:column;gap:4px;background:linear-gradient(rgba(30,15,50,.35),rgba(30,15,50,.35)),url(assets/bg/wall.jpg) 0 0/260px auto repeat;margin:-44px -14px -14px;padding:50px 0 40px;min-height:100%}
+  .mus,.mus>*{flex:none}.canvasp small{font-size:14px}
+  .mt{text-align:center;margin:14px 0 4px}
+  .wall{display:flex;gap:22px;overflow-x:auto;padding:16px 22px 22px;scroll-snap-type:x mandatory;border-bottom:10px solid #5a3d22}
+  .fr{flex:none;margin:0;width:72vw;max-width:340px;scroll-snap-align:center;background:#d4a017;padding:10px;box-shadow:0 0 0 4px #7a5a10,0 10px 0 #0005;text-align:center}
+  .fr img{width:100%;display:block;image-rendering:auto;background:#000}
+  .fr .ph{aspect-ratio:4/3;background:#f3ecd9;display:flex;align-items:center;justify-content:center;font-size:48px}
+  .fr figcaption{color:#3a2a08;font-weight:bold;padding-top:8px;font-size:14px}
+  .poster{width:52vw;max-width:240px;background:#f3ecd9;box-shadow:0 0 0 3px #222,0 8px 0 #0005}.poster .ph{aspect-ratio:2/3}
+  .painting{align-self:center;display:flex;flex-direction:column;align-items:center;margin:10px 0 30px;cursor:pointer}
+  .painting .string{width:2px;height:40px;background:#ccc}
+  .canvasp{width:220px;height:160px;background:#f3ecd9;color:#3a2a08;border:12px solid #8b5a2b;box-shadow:0 0 0 3px #d4a017;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:48px;animation:sway 3s ease-in-out infinite;transform-origin:top center}
+  @keyframes sway{50%{transform:rotate(2deg)}}
+  .canvasp img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.canvasp{position:relative;overflow:hidden;width:200px!important;height:300px!important;padding:0}.canvasp small{position:absolute;bottom:8px;background:#000a;color:#ffe9b0;padding:3px 8px;border-radius:10px}
+  #letter{background:radial-gradient(#2a1a45,#0d0818);padding:10px;gap:10px}
+  .lart{position:relative;container-type:inline-size;width:min(100%,calc((100vh - 80px)*2/3));aspect-ratio:2/3;background:url(assets/bg/letter.jpg) center/100% 100%;border-radius:6px;box-shadow:0 10px 40px #000a,0 0 60px #ffcf6a33;animation:lpop .9s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes lpop{from{transform:scale(.6) rotate(-3deg);opacity:0}}
+  .ltext{position:absolute;left:23%;right:23%;top:27%;bottom:33.5%;overflow-y:auto;scrollbar-width:none;color:#4a2a12;text-align:center;font-family:"Dancing Script","Segoe Script","Brush Script MT",cursive,Georgia,serif;font-size:max(13px,4.4cqw);line-height:1.35;-webkit-mask:linear-gradient(transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(transparent,#000 6%,#000 94%,transparent);padding:4% 1%}
+  .ltext::-webkit-scrollbar{display:none}
+  .ltext p{margin:0 0 .7em;opacity:0;transform:translateY(8px);filter:blur(3px);transition:opacity 1.6s,transform 1.6s,filter 1.6s}
+  .ltext p.in{opacity:1;transform:none;filter:none}
+  .ltext .lhead{font-size:1.35em;font-weight:bold;color:#8b1e3f}.ltext .lend{font-size:1.2em;font-weight:bold;color:#8b1e3f}.ltext .lsign{text-align:right;font-size:1.15em;padding-right:6%}
+  .paper{background:#fbf4e2;color:#2a2238;max-width:520px;width:100%;max-height:85vh;overflow:auto;padding:22px;border-radius:4px;text-align:left}
+  .paper pre{white-space:pre-wrap;font:17px/1.6 Georgia,serif;margin:0 0 16px}
+  #cbody{display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div class="bar" id="bar"></div>
+</div>
+<div id="status"></div>
+<button id="hideBtn" title="hide">✕</button>
+<div id="toast"></div>
+<div id="game"></div>
+
+<!-- landing / lobby -->
+<div class="screen" id="lobby"></div>
+
+<!-- quick-hide cover: hold the title for 1.5 s to come back -->
+<div id="cover">
+  <header id="coverTitle">Notes</header>
+  <div class="note"><b>Groceries</b><span>milk, eggs, bread, tomatoes, rice</span></div>
+  <div class="note"><b>Lecture 7 summary</b><span>Review chapters 4–6 before Thursday</span></div>
+  <div class="note"><b>To do</b><span>Call pharmacy · pay internet bill</span></div>
+  <div class="note"><b>Recipes</b><span>Koshari, molokhia, basbousa</span></div>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script>
+/* ================== CONFIG (edit me) ================== */
+const CONFIG = {
+  hostName: "Omar",
+  guestName: "Bassant",
+  startRockets: 50,
+  reward: 10,
+  doors: ["Quiz", "Codenames", "Countries", "Movies", "Maze"], // order on the path
+  peerPrefix: "bdaygift-om-"   // keeps our room ids unique on the free PeerJS server
+};
+
+/* ================== STATE ================== */
+// Host (Omar) owns the state; guest sends actions, host applies + broadcasts.
+const fresh = () => ({
+  v: 1,
+  at: 0,              // door index the pair is standing at (0..5); 5 = final door
+  scene: "world",     // world | game | museum
+  rockets: { host: CONFIG.startRockets, guest: CONFIG.startRockets },
+  results: [],        // winner per door: "host" | "guest"
+  game: null,         // per-game shared state (filled by each mini-game)
+  fx: null            // last effect to animate {kind, from, to, n, id}
+});
+let S = fresh();
+const params = new URLSearchParams(location.search);
+const room = params.get("room");
+const solo = params.has("solo");
+let role = solo ? "host" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
+let peer = null, conn = null;
+const me = () => role, other = () => (role === "host" ? "guest" : "host");
+const nameOf = r => r === "host" ? CONFIG.hostName : CONFIG.guestName;
+
+/* ================== NET ================== */
+const $ = id => document.getElementById(id);
+function status(t){ $("status").textContent = t; }
+function toast(t, ms=1800){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display="none",ms); }
+
+function send(msg){ if (conn && conn.open) conn.send(msg); }
+function act(a){ // any player triggers an action
+  if (solo) apply(a, role); else if (role === "host") apply(a, "host"); else send({ type: "act", a });
+}
+function apply(a, by){ // host only
+  const ok = reducer(a, by);
+  if (ok === false) return;
+  S.v++; save(); send({ type: "state", S }); render();
+}
+function save(){ if (role === "host") localStorage.setItem("bday_state_" + (room||"solo"), JSON.stringify(S)); }
+function load(){ try{ const j = localStorage.getItem("bday_state_" + (room||"solo")); if (j) S = JSON.parse(j); }catch(e){} }
+
+function startHost(){
+  load();
+  if (solo){
+    const sw = () => { status("solo test · playing as " + nameOf(role)); };
+    $("status").onclick = () => { role = role === "host" ? "guest" : "host"; sw(); render(); };
+    sw(); render(); return;
+  }
+  peer = new Peer(CONFIG.peerPrefix + room);
+  peer.on("open", () => status("waiting for " + CONFIG.guestName + "…"));
+  peer.on("connection", c => {
+    conn = c;
+    c.on("open", () => { status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
+    c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
+    c.on("close", () => status("she left… waiting"));
+  });
+  peer.on("error", e => { status("network: " + e.type); if (e.type === "unavailable-id") toast("This room is already open on another device", 4000); });
+  peer.on("disconnected", () => peer.reconnect());
+  render();
+}
+function startGuest(){
+  peer = new Peer();
+  const connect = () => {
+    status("connecting…");
+    conn = peer.connect(CONFIG.peerPrefix + room, { reliable: true });
+    conn.on("open", () => status("💞 connected"));
+    conn.on("data", m => { if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); } });
+    conn.on("close", () => { status("reconnecting…"); setTimeout(connect, 2000); });
+  };
+  peer.on("open", connect);
+  peer.on("error", e => { status(e.type === "peer-unavailable" ? CONFIG.hostName + " isn't online yet… retrying" : "network: " + e.type); if (e.type === "peer-unavailable") setTimeout(connect, 3000); });
+  render();
+}
+function onRemoteState(old){ render(); }
+
+/* ================== GAME RULES (host) ================== */
+const GAMES = {}; // mini-games register here: GAMES[name] = {init(), reduce(a,by), view(el)}
+function reducer(a, by){
+  switch (a.t){
+    case "walk":
+      if (!canWalk()) return false;
+      S.at++; return;
+    case "enter":
+      if (S.scene !== "world") return false;
+      if (S.at < 5){
+        if (doorDone(S.at)) return false;
+        S.scene = "game"; const g = GAMES[CONFIG.doors[S.at]]; S.game = g ? g.init() : {}; return;
+      }
+      if (S.rockets.host + S.rockets.guest < 100) return false;
+      S.fx = { kind: "unlock", id: S.v }; S.scene = "museum"; return;
+    case "finish": { // a.winner = host|guest
+      if (S.scene !== "game") return false;
+      const w = a.winner, l = w === "host" ? "guest" : "host";
+      const n = Math.min(CONFIG.reward, S.rockets[l]);
+      S.rockets[w] += n; S.rockets[l] -= n;
+      S.results[S.at] = w; S.scene = "world"; S.game = null;
+      S.fx = { kind: "rockets", from: l, to: w, n, id: S.v };
+      return;
+    }
+    case "game": { // forward to the active mini-game
+      const g = GAMES[CONFIG.doors[S.at]];
+      return g ? g.reduce(a, by) : false;
+    }
+    case "reset": S = fresh(); return;
+  }
+  return false;
+}
+function doorDone(i){ return S.results[i] != null; }
+// Walking rule: can only move past a door once its game is finished.
+function canWalk(){ return S.scene === "world" && S.at < 5 && doorDone(S.at); }
+
+/* ================== GAME 1: QUIZ ================== */
+// Both answer every question. The first correct answer scores. Tie at the end -> bonus questions.
+const QUIZ = [
+  // [category, question, correct answer, ...wrong answers]
+  ["Medicine", "Which organ makes insulin?", "Pancreas", "Liver", "Kidney", "Spleen"],
+  ["Medicine", "Normal adult resting heart rate?", "60–100 bpm", "30–50 bpm", "110–150 bpm", "150–200 bpm"],
+  ["Medicine", "Which vitamin does your skin make from sunlight?", "Vitamin D", "Vitamin C", "Vitamin B12", "Vitamin A"],
+  ["Medicine", "What is the largest organ of the human body?", "Skin", "Liver", "Brain", "Lungs"],
+  ["One Piece", "What was the Straw Hats' first ship?", "Going Merry", "Thousand Sunny", "Red Force", "Moby Dick"],
+  ["One Piece", "Which Devil Fruit did Luffy eat?", "Gomu Gomu no Mi", "Mera Mera no Mi", "Hana Hana no Mi", "Bara Bara no Mi"],
+  ["One Piece", "How many swords does Zoro fight with?", "Three", "Two", "One", "Four"],
+  ["Attack on Titan", "Who turns out to be the Colossal Titan?", "Bertholdt", "Reiner", "Annie", "Zeke"],
+  ["Attack on Titan", "What is the outermost of the three walls?", "Wall Maria", "Wall Rose", "Wall Sina", "Wall Shiganshina"],
+  ["Attack on Titan", "Who is called humanity's strongest soldier?", "Levi", "Erwin", "Mikasa", "Hange"],
+  ["Music", "Who sang “Enta Omri”?", "Umm Kulthum", "Fairuz", "Warda", "Abdel Halim Hafez"],
+  ["Music", "Which band released “Bohemian Rhapsody”?", "Queen", "The Beatles", "Pink Floyd", "Led Zeppelin"],
+  ["Music", "Who sang “Nour El Ain” (1996)?", "Amr Diab", "Mohamed Mounir", "Tamer Hosny", "Hakim"],
+  ["Cinema", "Who directed “Inception”?", "Christopher Nolan", "Steven Spielberg", "James Cameron", "Ridley Scott"],
+  ["Cinema", "Which movie has the line “I'm the king of the world!”?", "Titanic", "Gladiator", "The Lion King", "Braveheart"]
+];
+const QUIZ_BONUS = [
+  ["Bonus · Medicine", "Which blood type is the universal donor?", "O negative", "AB positive", "A negative", "B positive"],
+  ["Bonus · One Piece", "What kind of animal is Chopper?", "A reindeer", "A raccoon", "A dog", "A bear"],
+  ["Bonus · Cinema", "Who starred in “Al-Irhab wal Kabab” (1992)?", "Adel Imam", "Ahmed Zaki", "Mahmoud Abdel Aziz", "Nour El-Sherif"]
+];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const quizQ = g => (g.bonus ? QUIZ_BONUS : QUIZ)[g.list[g.i]];
+function quizNewQ(g){ g.ans = { host: null, guest: null }; g.first = null; g.reveal = false; g.opts = shuffle([0, 1, 2, 3]); }
+
+GAMES.Quiz = {
+  init(){ const g = { i: 0, list: QUIZ.map((_, i) => i), bonus: false, bi: 0, score: { host: 0, guest: 0 }, done: false }; quizNewQ(g); return g; },
+  reduce(a, by){
+    const g = S.game;
+    if (a.k === "ans"){
+      if (g.reveal || g.ans[by] != null) return false;
+      g.ans[by] = a.opt;
+      if (a.opt === 0 && !g.first){ g.first = by; g.score[by]++; }   // option 0 = correct answer
+      if (g.ans.host != null && g.ans.guest != null) g.reveal = true;
+      return;
+    }
+    if (a.k === "next"){
+      if (!g.reveal || a.at !== (g.bonus ? "b" : "q") + g.i) return false;   // ignore duplicate "next"
+      const last = g.i >= g.list.length - 1;
+      if (!last){ g.i++; quizNewQ(g); return; }
+      if (g.score.host !== g.score.guest){ g.done = true; g.reveal = false; return; }
+      // tie: go to (next) bonus question
+      g.bonus = true; g.list = [g.bi % QUIZ_BONUS.length]; g.bi++; g.i = 0; quizNewQ(g); return;
+    }
+    if (a.k === "end"){ if (!g.done) return false; return reducer({ t: "finish", winner: g.score.host > g.score.guest ? "host" : "guest" }); }
+    return false;
+  },
+  view(el){
+    const g = S.game, mine = me(), them = other();
+    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${g.score.host}</span> · <span style="color:#ffb3d6">${CONFIG.guestName} ${g.score.guest}</span></div>`;
+    if (g.done){
+      const w = g.score.host > g.score.guest ? "host" : "guest";
+      el.innerHTML = `<h2>🎉 ${nameOf(w)} wins the quiz!</h2>${sc}<p>+${CONFIG.reward} rockets 🚀</p><button id="qend">Back to the path</button>`;
+      $("qend").onclick = () => act({ t: "game", k: "end" });
+      return;
+    }
+    const q = quizQ(g), total = g.bonus ? "tie-breaker" : `${g.i + 1}/${QUIZ.length}`;
+    el.innerHTML = `${sc}<div class="qc">${q[0]} · ${total}</div><h2 class="qq">${q[1]}</h2><div class="qo"></div><p class="qw"></p>`;
+    const box = el.querySelector(".qo");
+    g.opts.forEach(o => {
+      const b = document.createElement("button"); b.textContent = q[2 + o];
+      if (g.reveal){ b.style.background = o === 0 ? "#2f9e55" : (g.ans[mine] === o ? "#c0392b" : "#3a3160"); }
+      else if (g.ans[mine] === o) b.style.background = "#d18b1f";
+      b.disabled = g.ans[mine] != null || g.reveal;
+      if (g.reveal){ const tags = []; if (g.ans.host === o) tags.push("🔵"); if (g.ans.guest === o) tags.push("🩷"); if (tags.length) b.textContent += "  " + tags.join(""); b.disabled = false; b.style.opacity = 1; }
+      b.onclick = () => { if (!g.reveal && g.ans[mine] == null) act({ t: "game", k: "ans", opt: o }); };
+      box.appendChild(b);
+    });
+    const w = el.querySelector(".qw");
+    if (g.reveal) w.textContent = g.first ? `⚡ ${nameOf(g.first)} got it first!` : "Nobody got it 😅";
+    else if (g.ans[mine] != null) w.textContent = `Waiting for ${nameOf(them)}…`;
+    else if (g.ans[them] != null) w.textContent = `${nameOf(them)} already answered!`;
+    // host moves on automatically after the reveal
+    if (g.reveal && (role === "host" || solo)){
+      const key = (g.bonus ? "b" : "q") + g.i;
+      if (GAMES.Quiz._t !== key){ GAMES.Quiz._t = key; setTimeout(() => act({ t: "game", k: "next", at: key }), 2600); }
+    }
+  }
+};
+
+/* ================== GAME 3: GUESS THE COUNTRY ================== */
+// Clues get easier; either player can ask for the next clue. First correct typed answer wins the country.
+const MAP = {"cols":84,"rows":72,"grid":["##########..........................................####################............","######TTTTT...............TTTTTTT...................#####################...........","######TTTTTT..........TTTTTTTTTTTTTT................TTTT##################..........","#####TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.........TTTTTTTTT#################.........","#..##TTTT.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#################........",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT###################......",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT###############........",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT##############........","....##.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################........",".......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........","....#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........","......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........",".#.....#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT##############.........","........TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################......","..#.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTYYYYYY#####T##################.....",".........TTT.TTTTTT..TTTTTTTTTT.TT.TTYYYYYYYYYYYYYYYY##############################.","..........#...TTTT......TTTTT......TTYYYYYYYYYYYYYY#################################","...................................YYYYYYYYYYYYYYYYY################################",".............................#....YYYYYYYYYYYYYYYYYY################################","#####...................#####......YYYYYYYYYYYYYYYY#################################","........................####.......YYYYYYYYYYYYYYYY#################################","..................................##YYYYYYYYYYYYYY##################################","..................................##YYYYYYYYYYYY####################################",".................................##YYYYYYYYYY#######################################","................................#PPYYYYYYYYJ########################################","................................PPPYYYYYYJJJ########################################","...............................PPPJJYYYJJJJJJ#######################################","...............................PPPJJJJJJJJJJJSS#####################################","##............................PPPPJJJJJJJSSSSSSSSS##################################","#EEEEEEEE........EEEEEEE......PPPJJJJJSSSSSSSSSSSSSS################################","#EEEEEEEEEEEE..EEEEEEEEEEEEEEEPPPJJJJJJJSSSSSSSSSSSSSS##############################","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPPJJJJJJJJSSSSSSSSSSSSSSS############################","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPPJJJJJJJSSSSSSSSSSSSSSSSSS##########################","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPJJJJJSSSSSSSSSSSSSSSSSSSSSS##############......#####","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJSSSSSSSSSSSSSSSSSSSSSSSSS###########........####","#EEEEEEEEEEEEEEEEEEEEEEEE.EEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS##........####","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS##........###","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.......###","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS........##","#EEEEEEEEEEEEEEEEEEEEEEEEEEE.....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.........","#EEEEEEEEEEEEEEEEEEEEEEEEEEEE.....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS........","#EEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS......","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.#.QQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.QQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSQQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSQQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS#","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","########################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS#","#########################################..........SSSSSSSSSSSSSSSSSSSSSSSS#########","###########################################.........SSSSSSSSSSSSSSSSSSSSS###########","############################################.........SSSSSSSSSSSSSSSSSSS############","############################################..........SSSSSSSSSSSSSSSSS#############","#############################################........S.SS###########SS##############","#############################################........S.SS###########################","#############################################...........############################","##############################################.#........############################","##############################################.........#############################"],"cities":{"Doha":[82.6,45.5],"Riyadh":[67.9,47.1],"Amman":[34.9,27.9],"Jerusalem":[32.7,28.4],"Cairo":[20.6,33.0]}};
+const COUNTRIES = [
+  // code, name, visited together?, aliases, clues (hard -> easy)
+  { k:"T", name:"Turkey", gold:true, al:["turkey","turkiye","türkiye","تركيا"],
+    clues:["It grows most of the world's hazelnuts.", "One of its cities sits on two continents.", "Istanbul and Cappadocia are here."] },
+  { k:"J", name:"Jordan", gold:false, al:["jordan","الاردن","اردن"],
+    clues:["Its Red Sea coastline is only about 26 km long.", "Wadi Rum's red desert is here, where “The Martian” was filmed.", "Petra, the rose-red city, is here."] },
+  { k:"Q", name:"Qatar", gold:true, al:["qatar","قطر"],
+    clues:["Its national day is December 18.", "It hosted the first FIFA World Cup in the Arab world.", "Someone who loves you lives here, in Doha 💙"] },
+  { k:"Y", name:"Syria", gold:false, al:["syria","سوريا","سورية","سوريه"],
+    clues:["The famous laurel soap of Aleppo comes from here.", "Its capital is often called the oldest continuously inhabited capital in the world.", "The Umayyad Mosque is in its capital, Damascus."] },
+  { k:"P", name:"Palestine", gold:false, al:["palestine","فلسطين"],
+    clues:["Its embroidery, tatreez, is on UNESCO's heritage list.", "Knafeh Nabulsiyeh is named after one of its cities.", "Al-Aqsa Mosque is in its capital, Al-Quds."] },
+  { k:"S", name:"Saudi Arabia", gold:true, al:["saudiarabia","saudi","ksa","السعودية","السعوديه","سعودية","سعوديه","المملكهالعربيهالسعوديه"],
+    clues:["It's the largest country in the world with no permanent river.", "AlUla and the “Edge of the World” cliffs are here.", "Mecca and Medina are here."] },
+  { k:"E", name:"Egypt", gold:true, al:["egypt","مصر","masr","misr"],
+    clues:["Naguib Mahfouz, the only Arab Nobel laureate in Literature, was born here.", "A canal opened here in 1869 connects two seas.", "Someone is having a birthday here this week 🎂"] }
+];
+const PATH = ["Doha", "Riyadh", "Amman", "Jerusalem", "Cairo"];
+const normName = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u0652]/g, "")
+  .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^the\s+/, "").replace(/[^a-z\u0600-\u06ff]/g, "");
+const isRight = (c, s) => { const n = normName(s); return n && c.al.some(a => { const x = normName(a); return n === x || ("ال" + n) === x || n === ("ال" + x); }); };
+
+GAMES.Countries = {
+  init(){ return { i: 0, clue: 0, owner: {}, tries: [], done: false }; },
+  reduce(a, by){
+    const g = S.game; if (g.done && a.k !== "end") return false;
+    const c = COUNTRIES[g.i];
+    const nextCountry = () => { g.i++; g.clue = 0; g.tries = []; if (g.i >= COUNTRIES.length) g.done = true; };
+    if (a.k === "guess"){
+      const txt = String(a.txt || "").slice(0, 40).trim(); if (!txt) return false;
+      if (isRight(c, txt)){ g.owner[c.k] = by; g.last = { k: c.k, by }; nextCountry(); }
+      else g.tries.push({ by, txt });
+      return;
+    }
+    if (a.k === "clue"){ if (g.clue >= c.clues.length - 1) return false; g.clue++; return; }
+    if (a.k === "skip"){ if (g.clue < c.clues.length - 1) return false; g.owner[c.k] = "none"; g.last = { k: c.k, by: "none" }; nextCountry(); return; }
+    if (a.k === "end"){ if (!g.done) return false; return reducer({ t: "finish", winner: countryWinner(g) }); }
+    return false;
+  },
+  view(el){
+    const g = S.game, n = who => Object.values(g.owner).filter(x => x === who).length;
+    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${n("host")}</span> · <span style="color:#ffb3d6">${CONFIG.guestName} ${n("guest")}</span></div>`;
+    if (!el.querySelector("#mapcv")){
+      el.innerHTML = `${sc}<canvas id="mapcv"></canvas><div id="cbody"></div>`;
+    } else el.querySelector(".qs").outerHTML = sc;
+    const body = el.querySelector("#cbody");
+    drawMap(el.querySelector("#mapcv"), g);
+    if (g.done){
+      const w = countryWinner(g), tie = n("host") === n("guest");
+      if (!body.dataset.done){
+        body.dataset.done = 1;
+        body.innerHTML = `<h2 class="qq">💚 These are the countries between us</h2>
+          <p style="text-align:center">From ${CONFIG.hostName} in Doha to ${CONFIG.guestName} in Egypt: Qatar → Saudi Arabia → Jordan → Palestine → Egypt.<br>The gold ones are where we've been together.</p>
+          <p style="text-align:center"><b>${tie ? `It's a tie, so the birthday girl wins! 🎂` : `${nameOf(w)} guessed more countries!`}</b> +${CONFIG.reward} 🚀</p>
+          <button id="cend">Back to the path</button>`;
+        $("cend").onclick = () => act({ t: "game", k: "end" });
+      }
+      return;
+    }
+    const c = COUNTRIES[g.i];
+    const keep = body.querySelector("#cin"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
+    body.innerHTML = `<div class="qc">Country ${g.i + 1} of ${COUNTRIES.length}</div>
+      <ol class="clues">${c.clues.slice(0, g.clue + 1).map(t => `<li>${t}</li>`).join("")}</ol>
+      <div class="row"><input id="cin" placeholder="Type the country…" autocomplete="off"><button id="cgo">Guess</button></div>
+      <div class="tries">${g.tries.slice(-4).map(t => `<span style="color:${t.by === "host" ? "#8fc0ff" : "#ffb3d6"}">✗ ${t.txt.replace(/</g, "&lt;")}</span>`).join(" ")}</div>
+      ${g.last && g.last.by !== "none" ? `<p class="qw">✓ ${nameOf(g.last.by)} got ${COUNTRIES.find(x => x.k === g.last.k).name}!</p>` : g.last ? `<p class="qw">That one was ${COUNTRIES.find(x => x.k === g.last.k).name}.</p>` : ""}
+      ${g.clue < c.clues.length - 1 ? `<button id="cmore" style="background:#2c244b">Another clue</button>` : `<button id="cskip" style="background:#2c244b">Give up on this one</button>`}`;
+    const inp = $("cin"); inp.value = typed; if (focused) inp.focus();
+    const go = () => { if (inp.value.trim()){ act({ t: "game", k: "guess", txt: inp.value }); inp.value = ""; } };
+    $("cgo").onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); };
+    if ($("cmore")) $("cmore").onclick = () => act({ t: "game", k: "clue" });
+    if ($("cskip")) $("cskip").onclick = () => act({ t: "game", k: "skip" });
+  }
+};
+function countryWinner(g){
+  const h = Object.values(g.owner).filter(x => x === "host").length, s = Object.values(g.owner).filter(x => x === "guest").length;
+  return h > s ? "host" : "guest";   // a tie goes to the birthday girl
+}
+function drawMap(cv, g){
+  const cols = MAP.cols, rows = MAP.rows, wpx = cv.parentElement.clientWidth || 360;
+  const s = Math.max(2, Math.floor(Math.min(wpx, 520) / cols));
+  const d = window.devicePixelRatio || 1;
+  cv.width = cols * s * d; cv.height = rows * s * d; cv.style.width = cols * s + "px"; cv.style.height = rows * s + "px";
+  cv.style.alignSelf = "center"; cv.style.flex = "none"; cv.style.margin = "8px 0";
+  const x = cv.getContext("2d"); x.scale(d, d);
+  x.fillStyle = "#1d3b6e"; x.fillRect(0, 0, cols * s, rows * s);   // sea
+  const byK = Object.fromEntries(COUNTRIES.map(c => [c.k, c]));
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+    const ch = MAP.grid[r][c]; if (ch === ".") continue;
+    let col = "#4a4466";                       // any land (hidden until guessed)
+    const C = byK[ch], o = C && g.owner[ch];
+    if (o){ col = C.gold ? "#e8b923" : o === "host" ? "#3d7be0" : o === "guest" ? "#e86aa6" : "#8a84a8"; }
+    if (g.done && C && !o) col = "#8a84a8";
+    x.fillStyle = col; x.fillRect(c * s, r * s, s, s);
+  }
+  // who guessed each gold country: small dot
+  for (const C of COUNTRIES){
+    const o = g.owner[C.k]; if (!o || o === "none") continue;
+    let sx = 0, sy = 0, n = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (MAP.grid[r][c] === C.k){ sx += c; sy += r; n++; }
+    if (C.k === "T"){ sx = 0; sy = 0; n = 0; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (MAP.grid[r][c] === "T" && r > 3){ sx += c; sy += r; n++; } }
+    const cx = sx / n * s, cy = sy / n * s;
+    x.fillStyle = o === "host" ? "#3d7be0" : "#e86aa6"; x.strokeStyle = "#fff"; x.lineWidth = 1.5;
+    x.beginPath(); x.arc(cx, cy, s * 1.3, 0, 7); x.fill(); x.stroke();
+  }
+  if (g.done){ // green dotted path, drawn over ~2.5 s
+    const pts = PATH.map(p => MAP.cities[p].map(v => v * s));
+    const t0 = drawMap._t0 || (drawMap._t0 = performance.now());
+    const prog = Math.min(1, (performance.now() - t0) / 2500);
+    let len = 0; const segs = []; for (let i = 1; i < pts.length; i++){ const L = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); segs.push(L); len += L; }
+    let left = len * prog;
+    x.strokeStyle = "#3ee07a"; x.lineWidth = Math.max(2, s * 0.8); x.setLineDash([s * 1.5, s * 1.2]); x.lineCap = "round";
+    x.beginPath(); x.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length && left > 0; i++){ const f = Math.min(1, left / segs[i-1]); x.lineTo(pts[i-1][0] + (pts[i][0] - pts[i-1][0]) * f, pts[i-1][1] + (pts[i][1] - pts[i-1][1]) * f); left -= segs[i-1]; }
+    x.stroke(); x.setLineDash([]);
+    x.font = `${s * 4}px serif`; x.textAlign = "center";
+    x.fillText("📍", pts[0][0], pts[0][1]); if (prog >= 1) x.fillText("📍", pts[4][0], pts[4][1]);
+    x.font = `bold ${Math.max(11, s * 3)}px "Courier New",monospace`; x.fillStyle = "#fff";
+    x.fillText(CONFIG.hostName, pts[0][0] - s * 4, pts[0][1] - s * 4);
+    if (prog >= 1) x.fillText(CONFIG.guestName, pts[4][0], pts[4][1] + s * 5);
+    if (prog < 1) requestAnimationFrame(() => cv.isConnected && drawMap(cv, S.game || g));
+  } else drawMap._t0 = 0;
+}
+
+/* ================== GAME 4: GUESS THE MOVIE FROM STICKERS ================== */
+// Stickers first, then hints. First correct typed answer gets the movie. Spelling can be a bit off.
+const MOVIES = [
+  { name: "Forrest Gump", st: "🏃‍♂️🍫📦🦐🏓🪶", hints: ["1994", "Tom Hanks"], al: ["forrestgump", "forestgump", "فورستجامب", "فورستغامب"] },
+  { name: "The Notebook", st: "📓👵❤️👴🛶🦢🌧️", hints: ["2004", "Ryan Gosling & Rachel McAdams"], al: ["notebook", "thenotebook", "دفترالمذكرات", "النوتبوك", "نوتبوك"] },
+  { name: "Sagheera Ala El Hob", st: "👩➡️👧🎤📺🎭💕", hints: ["1966", "Soad Hosny"], al: ["صغيرهعليالحب", "صغيرهعلىالحب", "sagheeraalaelhob", "soghayaraalalhob", "sagheeraalalhob", "sogheiraalaelhob"] },
+  { name: "The Dark Knight", st: "🦇🃏💰🔥🚔🌃", hints: ["2008", "Christian Bale & Heath Ledger"], al: ["darkknight", "thedarkknight", "الفارسالمظلم", "batmanthedarkknight"] },
+  { name: "Scent of a Woman", st: "🕶️🎖️💃🌹🏎️👞", hints: ["1992", "Al Pacino"], al: ["scentofawoman", "عطرامراه", "رائحهامراه", "scentofwoman"] },
+  { name: "Beer El Hirman", st: "👩🌗🌃👠🛋️🩺", hints: ["1969", "Soad Hosny"], al: ["بئرالحرمان", "بيرالحرمان", "beerelhirman", "biralhirman", "beerelherman", "bialhirman"] },
+  { name: "Léon: The Professional", st: "🔫🪴🥛👧🕶️🧢", hints: ["1994", "Jean Reno & Natalie Portman"], al: ["leon", "leontheprofessional", "theprofessional", "ليون", "ليونالمحترف"] },
+  { name: "Eternal Sunshine of the Spotless Mind", st: "🧠🧽💔❄️🏖️🍊", hints: ["2004", "Jim Carrey & Kate Winslet"], al: ["eternalsunshine", "eternalsunshineofthespotlessmind", "اشراقهابديه", "اشراقهابديهلعقلنظيف"] }
+];
+function lev(a, b){ const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+function movieRight(mv, s){
+  const n = normName(s); if (n.length < 3) return false;
+  return mv.al.some(a => { const x = normName(a); if (n === x || ("ال" + n) === x || n === ("ال" + x)) return true;
+    if (x.length >= 8 && n.length >= 6 && x.startsWith(n.slice(0, Math.max(6, x.length - 4)))) return true;    // close enough start
+    return lev(n, x) <= Math.max(1, Math.floor(x.length * 0.2)); });
+}
+GAMES.Movies = {
+  init(){ return { i: 0, hint: 0, owner: [], tries: [], done: false }; },
+  reduce(a, by){
+    const g = S.game; if (g.done && a.k !== "end") return false;
+    const mv = MOVIES[g.i];
+    const next = () => { g.i++; g.hint = 0; g.tries = []; if (g.i >= MOVIES.length) g.done = true; };
+    if (a.k === "guess"){
+      const txt = String(a.txt || "").slice(0, 60).trim(); if (!txt) return false;
+      if (movieRight(mv, txt)){ g.owner[g.i] = by; g.last = { i: g.i, by }; next(); } else g.tries.push({ by, txt });
+      return;
+    }
+    if (a.k === "hint"){ if (g.hint >= mv.hints.length) return false; g.hint++; return; }
+    if (a.k === "skip"){ if (g.hint < mv.hints.length) return false; g.owner[g.i] = "none"; g.last = { i: g.i, by: "none" }; next(); return; }
+    if (a.k === "end"){ if (!g.done) return false; return reducer({ t: "finish", winner: movieWinner(g) }); }
+    return false;
+  },
+  view(el){
+    const g = S.game, n = w => g.owner.filter(x => x === w).length;
+    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${n("host")}</span> · <span style="color:#ffb3d6">${CONFIG.guestName} ${n("guest")}</span></div>`;
+    if (g.done){
+      const tie = n("host") === n("guest"), w = movieWinner(g);
+      el.innerHTML = `${sc}<h2 class="qq">🎬 That's a wrap!</h2>
+        <div class="mlist">${MOVIES.map((m, i) => `<div><span class="mst">${m.st}</span> ${m.name} <b style="color:${g.owner[i] === "host" ? "#8fc0ff" : g.owner[i] === "guest" ? "#ffb3d6" : "#888"}">${g.owner[i] === "none" ? "–" : "●"}</b></div>`).join("")}</div>
+        <p style="text-align:center"><b>${tie ? "It's a tie, so the birthday girl wins! 🎂" : nameOf(w) + " guessed more movies!"}</b> +${CONFIG.reward} 🚀</p>
+        <button id="mend">Back to the path</button>`;
+      $("mend").onclick = () => act({ t: "game", k: "end" });
+      return;
+    }
+    const mv = MOVIES[g.i], keep = $("min"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
+    const fresh = GAMES.Movies._shown !== g.i; GAMES.Movies._shown = g.i;
+    el.innerHTML = `${sc}<div class="qc">Movie ${g.i + 1} of ${MOVIES.length}</div>
+      <div class="stickers${fresh ? " anim" : ""}">${[...new Intl.Segmenter().segment(mv.st)].map((s, k) => `<span style="animation-delay:${k * 0.12}s">${s.segment}</span>`).join("")}</div>
+      <div class="qc" style="font-size:16px;opacity:1">${mv.hints.slice(0, g.hint).map((h, k) => (k ? "⭐ " : "📅 ") + h).join(" &nbsp; ")}</div>
+      <div class="row"><input id="min" placeholder="Type the movie…" autocomplete="off"><button id="mgo">Guess</button></div>
+      <div class="tries">${g.tries.slice(-4).map(t => `<span style="color:${t.by === "host" ? "#8fc0ff" : "#ffb3d6"}">✗ ${t.txt.replace(/</g, "&lt;")}</span>`).join(" ")}</div>
+      ${g.last ? `<p class="qw">${g.last.by === "none" ? "That one was" : "✓ " + nameOf(g.last.by) + " got"} ${MOVIES[g.last.i].name}!</p>` : ""}
+      ${g.hint < mv.hints.length ? `<button id="mhint" style="background:#2c244b">Hint</button>` : `<button id="mskip" style="background:#2c244b">Give up on this one</button>`}`;
+    const inp = $("min"); inp.value = typed; if (focused) inp.focus();
+    const go = () => { if (inp.value.trim()){ act({ t: "game", k: "guess", txt: inp.value }); inp.value = ""; } };
+    $("mgo").onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); };
+    if ($("mhint")) $("mhint").onclick = () => act({ t: "game", k: "hint" });
+    if ($("mskip")) $("mskip").onclick = () => act({ t: "game", k: "skip" });
+  }
+};
+function movieWinner(g){ const h = g.owner.filter(x => x === "host").length, s = g.owner.filter(x => x === "guest").length; return h > s ? "host" : "guest"; } // tie -> birthday girl
+
+/* ================== GAME 2: CODENAMES (two players, no assassin) ================== */
+const CN = {
+  words: ["أوت ساركزم", "مياو", "ثريدز", "يوميكو", "روبلوكس", "سيليا", "قلبوبي", "ميلاني", "هالزي", "ياليييل",
+          "كبدة ابريل", "ونبيس", "بوكو نو هيرو", "يامي", "ايزاوا", "شورت ليج", "حلبسة", "بسبوسة", "عموري", "جونيور"],
+  clues: 10
+};
+// 20 cards. Each player privately sees 10 of them on their key: 5 ✓ (their words to clue) and 5 ✗ (traps).
+// The clue giver hints at their ✓ words; the other player taps cards. Anything not a ✓ of the giver ends the turn.
+GAMES.Codenames = {
+  init(){
+    const idx = shuffle(CN.words.map((_, i) => i)), key = [];
+    idx.forEach((i, k) => key[i] = ["host-ok", "host-no", "guest-ok", "guest-no"][Math.floor(k / 5)]);
+    return { order: shuffle(CN.words.map((_, i) => i)), key, found: CN.words.map(() => false), miss: [], giver: "host", clue: null, left: { host: CN.clues, guest: CN.clues }, picks: 0, done: false, winner: null };
+  },
+  reduce(a, by){
+    const g = S.game; if (g.done && a.k !== "end") return false;
+    const cnt = w => g.key.filter((k, i) => k === w + "-ok" && g.found[i]).length;
+    const endTurn = () => {
+      g.clue = null; g.picks = 0;
+      if (cnt(g.giver) === 5){ g.done = true; g.winner = g.giver; return; }
+      const o = g.giver === "host" ? "guest" : "host";
+      if (g.left[o] > 0) g.giver = o; else if (g.left[g.giver] <= 0){ g.done = true; g.winner = cnt("host") > cnt("guest") ? "host" : "guest"; }
+    };
+    if (a.k === "clue"){
+      if (by !== g.giver || g.clue || g.left[by] <= 0) return false;
+      const w = String(a.w || "").trim().replace(/\s+/g, " ").slice(0, 120), n = Math.max(1, Math.min(5, a.n | 0)); if (!w) return false;
+      g.clue = { w, n }; g.left[by]--; return;
+    }
+    if (a.k === "pick"){
+      if (by === g.giver || !g.clue || g.found[a.i]) return false;
+      if (g.key[a.i] === g.giver + "-ok"){ g.found[a.i] = true; g.picks++; g.flash = { i: a.i, ok: true, v: S.v };
+        if (cnt(g.giver) === 5 || g.picks >= g.clue.n + 1) endTurn(); }
+      else { g.flash = { i: a.i, ok: false, v: S.v }; g.miss.push(a.i); endTurn(); }
+      return;
+    }
+    if (a.k === "stop"){ if (by === g.giver || !g.clue || g.picks < 1) return false; endTurn(); return; }
+    if (a.k === "end"){ if (!g.done) return false; return reducer({ t: "finish", winner: g.winner }); }
+    return false;
+  },
+  view(el){
+    const g = S.game, mine = me(), col = w => w === "host" ? "#3d7be0" : "#e86aa6";
+    const cnt = w => g.key.filter((k, i) => k === w + "-ok" && g.found[i]).length;
+    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${cnt("host")}/5 · ${g.left.host} clues</span><br><span style="color:#ffb3d6">${CONFIG.guestName} ${cnt("guest")}/5 · ${g.left.guest} clues</span></div>`;
+    if (g.done){
+      el.innerHTML = `${sc}<h2 class="qq">🕵️ ${nameOf(g.winner)}'s words were found first!</h2><p style="text-align:center">+${CONFIG.reward} 🚀</p><button id="cnend">Back to the hallway</button>`;
+      $("cnend").onclick = () => act({ t: "game", k: "end" }); return;
+    }
+    const giving = g.giver === mine;
+    let head;
+    if (!g.clue) head = giving ? `<p class="qw">Your turn: give a hint for your ✓ cards (any length, a word or a whole sentence). Avoid the ✗ ones!</p>
+        <div class="row"><input id="cnw" placeholder="Your hint" autocomplete="off" dir="auto" maxlength="120"><input id="cnn" type="number" min="1" max="5" value="2" style="max-width:70px;flex:none"><button id="cngo">Give</button></div>`
+      : `<p class="qw">Waiting for ${nameOf(g.giver)}'s clue…</p>`;
+    else head = `<div class="clue" dir="auto" style="${g.clue.w.length > 18 ? "font-size:19px" : ""}">“${g.clue.w.replace(/</g, "&lt;")}” · ${g.clue.n}</div>
+      <p class="qw">${giving ? `${nameOf(other())} is guessing… (${g.picks} found)` : `Tap ${nameOf(g.giver)}'s cards. Up to ${g.clue.n + 1} picks, ${g.picks} found.`}</p>
+      ${!giving && g.picks >= 1 ? `<button id="cnstop" style="background:#2c244b">Stop guessing</button>` : ""}`;
+    el.innerHTML = `${sc}${head}<div class="cngrid">${g.order.map(i => {
+      const f = g.found[i], k = g.key[i], myOk = k === mine + "-ok", myNo = k === mine + "-no", owner = k.split("-")[0];
+      const fl = g.flash && g.flash.i === i && g.flash.v >= S.v - 1, missed = g.miss.includes(i);
+      return `<button data-i="${i}" dir="rtl" class="cn${f ? " f" : ""}${fl && !g.flash.ok ? " bad" : ""}${missed ? " miss" : ""}" style="${f ? `background:${col(owner)};` : ""}${myOk && !f ? `box-shadow:inset 0 0 0 3px #2f9e55;` : myNo ? `box-shadow:inset 0 0 0 3px #c0392b;` : ""}">${myOk ? "✓ " : myNo ? "✗ " : ""}${CN.words[i]}</button>`;
+    }).join("")}</div>`;
+    el.querySelectorAll(".cn").forEach(b => b.onclick = () => { if (!giving && g.clue) act({ t: "game", k: "pick", i: +b.dataset.i }); });
+    if ($("cngo")){ const go = () => act({ t: "game", k: "clue", w: $("cnw").value, n: +$("cnn").value }); $("cngo").onclick = go; $("cnw").onkeydown = e => { if (e.key === "Enter") go(); }; }
+    if ($("cnstop")) $("cnstop").onclick = () => act({ t: "game", k: "stop" });
+  }
+};
+
+/* ================== GAME 5: PUZZLE MAZE ================== */
+// Bassant walks the maze; locked gates on the way to the center each need a puzzle answer.
+// Omar (the villain) waits in the center and watches live.
+const MAZE_PUZZLES = [   // asked in this order, at whichever gate she reaches next
+  { q: "امتى أول تاريخ كتبنا فيه كومنتس لبعض؟", a: ["190719", "170719"], len: 6, num: true },
+  { q: "سؤال سهل 😏 إيه تاريخ ميلادي؟", a: ["150801", "050801"], len: 6, num: true, fire: true },  // wrong = fireball + one step back
+  { q: "امتى أول يوم اتعرفنا فيه في الشات؟", a: ["200719"], len: 6, num: true },
+  { q: "إيه الجروب اللي عرفنا منه بعض؟ (أول 3 حروف)", a: ["aot"], len: 3 },
+  { q: "إيه اسم الجروب اللي خلانا نرجع لبعض؟", a: ["onc"], len: 3 }
+];
+const MZ = 19, MC = 9; // odd grid size; the villain waits on the center cell (9,9)
+function genMaze(){
+  // perfect maze (exactly one route between any two cells) -> one way to the center, many dead ends
+  const w = Array.from({ length: MZ }, () => Array(MZ).fill(1)), st = [[1, 1]]; w[1][1] = 0;
+  while (st.length){
+    const [x, y] = st[st.length - 1];
+    const nb = shuffle([[2,0],[-2,0],[0,2],[0,-2]]).map(([dx, dy]) => [x+dx, y+dy, dx, dy]).filter(([nx, ny]) => nx > 0 && ny > 0 && nx < MZ-1 && ny < MZ-1 && w[ny][nx]);
+    if (!nb.length){ st.pop(); continue; }
+    const [nx, ny, dx, dy] = nb[Math.random() < 0.7 ? 0 : nb.length - 1]; w[y+dy/2][x+dx/2] = 0; w[ny][nx] = 0; st.push([nx, ny]);
+  }
+  const key = (x, y) => x + "," + y, prev = { [key(1,1)]: null }, q = [[1, 1]];
+  while (q.length){ const [x, y] = q.shift();
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx = x+dx, ny = y+dy; if (!w[ny][nx] && !(key(nx,ny) in prev)){ prev[key(nx,ny)] = [x, y]; q.push([nx, ny]); } } }
+  const path = []; let c = [MC, MC]; while (c){ path.unshift(c); c = prev[key(...c)]; }
+  const corridor = ([x, y]) => [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx, dy]) => !w[y+dy][x+dx]).length === 2;
+  const far = ([x, y]) => Math.abs(x - 1) + Math.abs(y - 1) > 3 && Math.abs(x - MC) + Math.abs(y - MC) > 1;
+  const onPath = shuffle(path.filter(p => corridor(p) && far(p)));
+  const onSet = new Set(path.map(p => key(...p)));
+  const offPath = shuffle([].concat(...w.map((r, y) => r.map((v, x) => [x, y]))).filter(([x, y]) => !w[y][x] && !onSet.has(key(x, y)) && corridor([x, y]) && far([x, y])));
+  const nOn = 3 + Math.floor(Math.random() * 3);           // 3–5 gates on the true route, the rest hidden in dead ends
+  const picks = [], spaced = p => picks.every(([x, y]) => Math.abs(x - p[0]) + Math.abs(y - p[1]) > 3);
+  for (const p of onPath){ if (picks.length >= nOn) break; if (spaced(p)) picks.push(p); }
+  for (const p of offPath){ if (picks.length >= MAZE_PUZZLES.length) break; if (spaced(p)) picks.push(p); }
+  return { w: w.map(r => r.join("")), gates: shuffle(picks).map(([x, y]) => ({ x, y, open: false, q: null })) };
+}
+GAMES.Maze = {
+  init(){ const m = genMaze(); return { ...m, x: 1, y: 1, px: 1, py: 1, ask: null, wrong: 0, nextQ: 0, fire: null, reached: false }; },
+  reduce(a, by){
+    const g = S.game;
+    if (a.k === "move"){
+      if (g.reached || g.ask != null || (by !== "guest" && !solo)) return false;
+      const [dx, dy] = { u: [0,-1], d: [0,1], l: [-1,0], r: [1,0] }[a.d] || [0, 0];
+      const nx = g.x + dx, ny = g.y + dy; if (g.w[ny][nx] === "1") return false;
+      const gi = g.gates.findIndex(t => t.x === nx && t.y === ny && !t.open);
+      if (gi >= 0){ const t = g.gates[gi]; if (t.q == null) t.q = g.nextQ++ % MAZE_PUZZLES.length; g.ask = gi; g.wrong = 0; return; }
+      g.px = g.x; g.py = g.y; g.x = nx; g.y = ny; if (nx === MC && ny === MC) g.reached = true; return;
+    }
+    if (a.k === "solve"){
+      if (g.ask == null) return false;
+      const nz = v => String(v).toLowerCase().normalize("NFKD").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+      const guess = nz(a.txt); if (!guess) return false;
+      const P = MAZE_PUZZLES[g.gates[g.ask].q], ok = P.a.some(x => nz(x) === guess);
+      if (ok){ g.gates[g.ask].open = true; g.ask = null; }
+      else if (P.fire){ g.fire = { v: S.v, fx: g.x, fy: g.y }; g.x = g.px; g.y = g.py; g.ask = null; }   // 🔥 and one step back
+      else g.wrong++;
+      return;
+    }
+    if (a.k === "close"){ g.ask = null; return; }
+    if (a.k === "end"){ if (!g.reached) return false; return reducer({ t: "finish", winner: "guest" }); }
+    return false;
+  },
+  view(el){
+    const g = S.game;
+    if (!$("mzcv")) el.innerHTML = `<div class="qc" style="font-size:16px;opacity:1">🐾 Find the one way to the villain in the center!</div><canvas id="mzcv"></canvas><div id="mzui"></div>`;
+    const ui = $("mzui");
+    if (g.reached){ if (!ui.dataset.cut){ ui.dataset.cut = 1; ui.innerHTML = ""; mazeCutscene($("mzcv"), g, () => {
+        ui.innerHTML = `<p class="qw">💋 ${CONFIG.hostName} gets his rockets back. You leave the maze together.</p><button id="mzend">Leave the maze together</button>`;
+        $("mzend").onclick = () => act({ t: "game", k: "end" }); }); }
+      return; }
+    drawMaze($("mzcv"), g);
+    const canMove = me() === "guest" || solo;
+    if (g.ask != null){
+      const p = MAZE_PUZZLES[g.gates[g.ask].q], opened = g.gates.filter(t => t.open).length;
+      const keep = $("mzin"), typed = keep ? keep.value : "";
+      ui.innerHTML = `<div class="puz"><b>🔒 Locked chest · ${opened} opened so far</b><p dir="rtl" style="font-size:19px">${p.q}</p>
+        ${canMove ? `<div class="row" style="justify-content:center"><input id="mzin" class="boxes${g.wrong ? " wrong" : ""}" autocomplete="off" maxlength="${p.len}" placeholder="${"X".repeat(p.len)}" ${p.num ? `inputmode="numeric"` : `autocapitalize="characters"`} style="width:${p.len * 1.6 + 1}em;flex:none"><button id="mzgo">Unlock</button></div>` : `<p>${CONFIG.guestName} is thinking…</p>`}
+        ${g.wrong ? `<p style="color:#ff6b6b">✗ ${p.num ? "Wrong number" : "Wrong answer"}</p>` : ""}
+        ${canMove ? `<button id="mzx" style="background:#2c244b">Back</button>` : ""}</div>`;
+      if (canMove){ const inp = $("mzin"); inp.value = typed; inp.focus();
+        const go = () => { if (inp.value.trim()) act({ t: "game", k: "solve", txt: inp.value }); };
+        $("mzgo").onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); }; $("mzx").onclick = () => act({ t: "game", k: "close" }); }
+    } else if (canMove){
+      if (!$("pad")){
+        ui.innerHTML = `<div id="pad"><span></span><button data-d="u">▲</button><span></span><button data-d="l">◀</button><span></span><button data-d="r">▶</button><span></span><button data-d="d">▼</button><span></span></div>`;
+        ui.querySelectorAll("#pad button").forEach(b => b.onclick = () => act({ t: "game", k: "move", d: b.dataset.d }));
+      }
+    } else ui.innerHTML = `<p class="qw">😈 You're the villain. Watch ${CONFIG.guestName} come for you…</p>`;
+  }
+};
+addEventListener("keydown", e => { const d = { ArrowUp: "u", ArrowDown: "d", ArrowLeft: "l", ArrowRight: "r" }[e.key];
+  if (d && S.scene === "game" && CONFIG.doors[S.at] === "Maze" && S.game && S.game.ask == null && !S.game.reached){ e.preventDefault(); act({ t: "game", k: "move", d }); } });
+function mazeCanvas(cv, extra = 0){
+  const wpx = Math.min(cv.parentElement.clientWidth || 360, 460), c = Math.floor(wpx / MZ), d = window.devicePixelRatio || 1;
+  const hgt = Math.round(MZ * c + extra * c);
+  cv.width = MZ * c * d; cv.height = hgt * d; cv.style.width = MZ * c + "px"; cv.style.height = hgt + "px"; cv.style.alignSelf = "center"; cv.style.flex = "none";
+  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); x.imageSmoothingEnabled = false; return [x, c];
+}
+const PAT = {};
+function pat(x, name, size){ // cached, pre-scaled texture pattern
+  const k = name + size; if (PAT[k] && PAT[k].ctx === x) return PAT[k].p;
+  const im = BG[name]; if (!im || !im.complete || !im.naturalWidth) return name === "hedge" ? "#3f8f4a" : "#c4b388";
+  const c = document.createElement("canvas"); c.width = c.height = Math.max(8, Math.round(size)); const cx = c.getContext("2d"); cx.imageSmoothingQuality = "high"; cx.drawImage(im, 0, 0, c.width, c.height);
+  const p = x.createPattern(c, "repeat"); PAT[k] = { ctx: x, p }; return p;
+}
+function hedge(x, X, Y, c, hh){ // a 3/4 hedge block: textured top face + shaded front face
+  x.fillStyle = pat(x, "hedge", c * 4); x.fillRect(X, Y, c, c + hh);
+  x.fillStyle = "rgba(10,30,10,.45)"; x.fillRect(X, Y + c, c, hh);
+  x.fillStyle = "rgba(255,255,220,.10)"; x.fillRect(X, Y, c, 2);
+  x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(X, Y + c + hh - 2, c, 2);
+}
+function drawMaze(cv, g){
+  const hh = 0.45, [x, c] = mazeCanvas(cv, hh), H2 = c * hh;
+  // ground
+  for (let r = 0; r < MZ; r++) for (let k = 0; k < MZ; k++){
+    const X = k * c, Y = r * c + H2;
+    x.fillStyle = pat(x, "cobble", c * 3); x.fillRect(X, Y, c, c);
+  }
+  // center rug
+  x.fillStyle = "#7b1f2e"; x.fillRect(MC * c + 1, MC * c + H2 + 1, c - 2, c - 2); x.strokeStyle = "#d4a017"; x.lineWidth = 1.5; x.strokeRect(MC * c + 3, MC * c + H2 + 3, c - 6, c - 6);
+  const ask = g.ask != null, bob = Math.sin(Date.now() / 300) * c * 0.08;
+  for (let r = 0; r < MZ; r++){
+    for (let k = 0; k < MZ; k++){
+      if (g.w[r][k] === "1") hedge(x, k * c, r * c, c, H2);
+    }
+    g.gates.forEach(t => { if (t.open || t.y !== r) return; const X = t.x * c, Y = r * c;
+      x.fillStyle = "#a8683a"; x.fillRect(X + 2, Y + c * 0.35, c - 4, c * 0.65); x.fillStyle = "#7a4a2a"; x.fillRect(X + 2, Y + c, c - 4, H2);
+      x.fillStyle = "#c07c48"; x.fillRect(X + 2, Y + c * 0.35, c - 4, 2);
+      x.fillStyle = "#ffcf3a"; x.fillRect(X + c * 0.38, Y + c * 0.7, c * 0.24, c * 0.3); x.fillStyle = "#5b3a22"; x.fillRect(X + c * 0.47, Y + c * 0.8, c * 0.06, c * 0.12); });
+    if (r === MC){ // villain floats over the center tile
+      x.fillStyle = "rgba(0,0,0,.3)"; x.beginPath(); x.ellipse((MC + .5) * c, (MC + 1) * c + H2 - 3, c * 0.6, c * 0.18, 0, 0, 7); x.fill();
+      drawImg(x, "o_evil", (MC + .5) * c, (MC + 1) * c + H2 - 4 + bob - c * 0.3, c * 2.4);
+    }
+    if (r === g.y){
+      x.fillStyle = "rgba(0,0,0,.3)"; x.beginPath(); x.ellipse(g.x * c + c / 2, (g.y + 1) * c + H2 - 3, c * 0.38, c * 0.12, 0, 0, 7); x.fill();
+      drawImg(x, ask ? "b_think" : fireOn(g) ? "b_shock" : ((g.x + g.y) % 2 ? "b_walk1" : "b_walk2"), g.x * c + c / 2, (g.y + 1) * c + H2 - 2, c * 1.6);
+    }
+  }
+  if (fireOn(g)){ // 🔥 the vampire's fireball flies to where she stood
+    const p = Math.min(1, (performance.now() - drawMaze.f0) / 800);
+    const sx = (MC + .5) * c, sy = MC * c + H2, ex = (g.fire.fx + .5) * c, ey = g.fire.fy * c + H2 + c * .3;
+    const fx = sx + (ex - sx) * p, fy = sy + (ey - sy) * p - Math.sin(p * Math.PI) * c * 2;
+    for (let k = 5; k >= 0; k--){ const tp = Math.max(0, p - k * 0.04), tx = sx + (ex - sx) * tp, ty = sy + (ey - sy) * tp - Math.sin(tp * Math.PI) * c * 2;
+      x.fillStyle = `rgba(255,${80 + k * 25},40,${0.25 + (5 - k) * 0.1})`; x.beginPath(); x.arc(tx, ty, c * (0.5 - k * 0.05), 0, 7); x.fill(); }
+    x.fillStyle = "#fff3a0"; x.beginPath(); x.arc(fx, fy, c * 0.22, 0, 7); x.fill();
+    if (p >= 1){ x.font = `${c * 1.4}px serif`; x.textAlign = "center"; x.fillText("💥", ex, ey + c * .3); }
+    requestAnimationFrame(() => cv.isConnected && S.game && drawMaze(cv, S.game));
+  }
+}
+function fireOn(g){
+  if (!g.fire) return false;
+  if (drawMaze.fv !== g.fire.v){ drawMaze.fv = g.fire.v; drawMaze.f0 = performance.now(); }
+  return performance.now() - drawMaze.f0 < 1400;
+}
+function mazeCutscene(cv, g, done){
+  const [x, c] = mazeCanvas(cv), W = MZ * c, t0 = performance.now(), CH = W * 0.42, ground = W * 0.8;
+  const hostR = S.rockets.host;
+  const pan = (n, t) => { const im = IMG["fx_scratch" + n]; if (!im.naturalWidth) return; const sh = (Math.random() - .5) * c * 0.35;
+    x.fillStyle = "rgba(10,6,20,.6)"; x.fillRect(0, 0, W, W);
+    const w = W * 0.86, h = im.naturalHeight / im.naturalWidth * w;
+    x.save(); x.translate(W / 2 + sh, W / 2 + sh); x.rotate([-0.05, 0.04, -0.03][n - 1]);
+    x.fillStyle = "#111"; x.fillRect(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14); x.fillStyle = "#fff"; x.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8);
+    x.imageSmoothingEnabled = true; x.drawImage(im, -w / 2, -h / 2, w, h); x.restore(); };
+  const scene = t => { // the villain's lair at the heart of the maze
+    const im = BG.lair; if (im.complete && im.naturalWidth){ x.imageSmoothingEnabled = true; x.drawImage(im, 0, 0, W, W); } else { x.fillStyle = "#2a1f4f"; x.fillRect(0, 0, W, W); }
+  };
+  const sh2 = (cx, r) => { x.fillStyle = "rgba(0,0,0,.3)"; x.beginPath(); x.ellipse(cx, ground - 2, r, r * 0.3, 0, 0, 7); x.fill(); };
+  const step = () => {
+    const t = (performance.now() - t0) / 1000;
+    scene(t); if (t < 2.7 || t >= 5.1){ sh2(W * 0.68, c * 1.4); sh2(t < 1.2 ? W * 0.1 + W * 0.2 * (t / 1.2) : W * 0.3, c * 1.1); }
+    const ox = W * 0.68, float = Math.sin(t * 3) * c * 0.3;
+    let caption = "";
+    if (t < 1.2){                                   // she storms in
+      drawImg(x, "o_evil", ox, ground - c + float, CH * 1.05);
+      drawImg(x, (t * 6 | 0) % 2 ? "b_walk1" : "b_walk2", W * 0.1 + W * 0.2 * (t / 1.2), ground, CH);
+    } else if (t < 2){                              // face-off
+      drawImg(x, "o_shock", ox, ground - c + float, CH * 1.05, true); drawImg(x, "b_angry", W * 0.3, ground, CH * 0.92); caption = "Grrr… 🐾";
+    } else if (t < 2.7){                            // the jump
+      const p = (t - 2) / 0.7; drawImg(x, "o_shock", ox, ground - c, CH * 1.05, true);
+      drawImg(x, "b_attack", W * 0.3 + (ox - W * 0.3) * p, ground - Math.sin(p * Math.PI) * W * 0.3, CH * 1.05);
+    } else if (t < 5.1){ pan(1 + Math.min(2, ((t - 2.7) / 0.8) | 0), t); }   // SCRATCH! SWIPE! dizzy
+    else if (t < 7.2){                              // he's down, she takes all his rockets
+      drawImg(x, "o_defeat", ox, ground, CH * 0.85); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "All his rockets are yours!";
+    } else if (t < 8.6){                            // kiss
+      drawImg(x, "o_defeat", ox, ground, CH * 0.85); drawImg(x, "b_kiss", ox - W * 0.2, ground, CH * 0.8);
+      x.font = `${c * 1.2}px serif`; x.textAlign = "center"; x.fillText("💋", ox, ground - CH * 0.6 - (t - 7.2) * c);
+    } else if (t < 9.8){                            // he blushes, rockets come back
+      drawImg(x, "o_shy", ox, ground, CH * 0.8); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "…and back again 💛";
+    } else { drawImg(x, "o_idle", ox, ground, CH); drawImg(x, "b_stand", W * 0.42, ground, CH * 0.97); }
+    // rocket counters
+    if (t < 2.7 || t >= 5.1){
+      const hr = t < 5.1 ? hostR : t < 8.6 ? 0 : hostR, gr = S.rockets.guest + (hostR - hr);
+      x.fillStyle = "rgba(15,10,28,.78)"; x.fillRect(0, 0, W, caption ? c * 3.2 : c * 1.9);
+      x.font = `bold ${Math.max(12, c * 0.8)}px "Courier New",monospace`; x.textAlign = "center";
+      x.fillStyle = "#ffb3d6"; x.fillText(`🚀 ${gr}`, W * 0.28, c * 1.2);
+      x.fillStyle = "#8fc0ff"; x.fillText(`🚀 ${hr}`, W * 0.72, c * 1.2);
+      if (caption){ x.fillStyle = "#ffcf3a"; x.fillText(caption, W / 2, c * 2.6); }
+    }
+    if (t < 11) requestAnimationFrame(step); else done();
+  };
+  requestAnimationFrame(step);
+}
+
+/* ================== MUSEUM ================== */
+// Put images in an "assets" folder next to index.html and list them here.
+const MUSEUM = {
+  rooms: [
+    { title: "My art, for you", items: [1,2,3,4,5,6].map(i => ({ src: `assets/museum/art${i}.jpg`, cap: "" })) },
+    { title: "Our moments", items: [1,2,3,4,5,6,8,9].map(i => ({ src: `assets/museum/moment${i}.jpg`, cap: "" })) },
+    { title: "Where it started", items: [ { src: "assets/museum/moment7.jpg", cap: "Our first message · 20 Jul 2019" } ] }
+  ],
+  songs: [
+    { t: "ATM", a: "Wegz", src: "assets/museum/song1.jpg" }, { t: "Asyad El Sout", a: "Wegz", src: "assets/museum/song2.jpg" },
+    { t: "Kifak Inta", a: "Fairuz", src: "assets/museum/song3.jpg" }, { t: "Cry Baby", a: "Melanie Martinez", src: "assets/museum/song4.jpg" },
+    { t: "Colors", a: "Halsey", src: "assets/museum/song5.jpg" }
+  ],
+  movies: [
+    { t: "Sagheera Ala El Hob", src: "assets/museum/movie1.jpg" }, { t: "Eternal Sunshine of the Spotless Mind", src: "assets/museum/movie2.jpg" },
+    { t: "Léon: The Professional", src: "assets/museum/movie3.jpg" }, { t: "Scent of a Woman", src: "assets/museum/movie4.jpg" },
+    { t: "Beer El Hirman", src: "assets/museum/movie5.jpg" }, { t: "The Notebook", src: "assets/museum/movie6.jpg" }
+  ],
+  letter: ["To my Bassant, ❤️", "Seven years, Eight birthdays, countless memories, and one person I would choose over and over again.", "It's crazy how you've always felt so close, even when miles stood between us. You've been my favorite person, my safe place, and the best part of my days.", "I'm so proud of the doctor you're becoming, and I can't wait for the day I get to call you both my doctor and my wife.", "I hope this is the last birthday we celebrate from a distance, and that by your next one, I'll be right there beside you, celebrating you the way you deserve.", "Until then, here's to us, to everything we've been, and to everything still waiting for us.", "Seven years down, eight birthdays passed, forever to go, Insha'Allah.", "Happy birthday, my love. ❤️"],
+  signed: "— Omar"
+};
+let museumHold = 0;
+function museumView(el){
+  if (el.dataset.museum) return; el.dataset.museum = 1;
+  const frame = (it, cls = "") => `<figure class="fr ${cls}">${it.src ? `<img src="${it.src}" loading="lazy">` : `<div class="ph">🖼️</div>`}${it.cap || it.t ? `<figcaption>${it.cap || it.t}${it.a ? `<br><small>${it.a}</small>` : ""}</figcaption>` : ""}</figure>`;
+  el.innerHTML = `<div class="mus">
+    <h2 class="mt">🖼️ Our Museum</h2><p class="qc" style="opacity:.8">Scroll sideways →</p>
+    ${MUSEUM.rooms.map(r => `<h3 class="mt">${r.title}</h3><div class="wall">${r.items.map(i => frame(i)).join("")}</div>`).join("")}
+    <h3 class="mt">🎵 Our songs</h3><div class="wall corridor">${MUSEUM.songs.map(i => frame(i, "poster")).join("")}</div>
+    <h3 class="mt">🎬 Movies we watched together</h3><div class="wall corridor">${MUSEUM.movies.map(i => frame(i, "poster")).join("")}</div>
+    <h3 class="mt">At the end of the corridor…</h3>
+    <div class="painting" id="paint"><div class="string"></div><div class="canvasp"><img src="assets/bg/letter.jpg" alt=""><small>✉️ tap to open</small></div></div>
+  </div>
+  <div id="letter" class="screen"><div class="lart"><div class="ltext" id="ltext"></div></div><button id="lclose">Close</button></div>`;
+  const lt = $("ltext");
+  lt.innerHTML = MUSEUM.letter.map((p, k) => `<p class="${k === 0 ? "lhead" : k === MUSEUM.letter.length - 1 ? "lend" : ""}" dir="auto"></p>`).join("") + `<p class="lsign"></p>`;
+  [...lt.children].forEach((p, k) => p.textContent = k < MUSEUM.letter.length ? MUSEUM.letter[k] : MUSEUM.signed);
+  let lt0 = [];
+  $("paint").onclick = () => {
+    $("letter").classList.add("on"); lt.scrollTop = 0; lt0.forEach(clearTimeout); lt0 = [];
+    [...lt.children].forEach((p, k) => { p.classList.remove("in"); lt0.push(setTimeout(() => {
+      p.classList.add("in"); const b = p.offsetTop + p.offsetHeight - lt.clientHeight + 12; if (b > lt.scrollTop) lt.scrollTo({ top: b, behavior: "smooth" });
+    }, 900 + k * 2600)); });
+  };
+  $("lclose").onclick = () => { lt0.forEach(clearTimeout); [...lt.children].forEach(p => p.classList.add("in")); $("letter").classList.remove("on"); };
+}
+
+/* ================== CHARACTER ART (Omar's sprite sheets) ================== */
+const CHAR_H = 40;   // character height in world units
+const SPRITES = ["o_idle","o_walk1","o_walk2","o_evil","o_shock","o_defeat","o_shy","b_stand","b_walk1","b_walk2","b_think","b_shock","b_angry","b_attack","b_kiss","fx_scratch1","fx_scratch2","fx_scratch3"];
+const IMG = {};
+let imgLeft = SPRITES.length;
+SPRITES.forEach(n => { const im = new Image(); im.onload = im.onerror = () => { if (--imgLeft === 0 && role && S.scene === "game") render(); }; im.src = "assets/sprites/" + n + ".png"; IMG[n] = im; });
+// draw a sprite by its bottom-center point, scaled to height h
+function drawImg(c, name, cx, bottom, h, flip){
+  const im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return;
+  const w = im.naturalWidth / im.naturalHeight * h;
+  c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  if (flip){ c.translate(cx, 0); c.scale(-1, 1); c.drawImage(im, -w/2, bottom - h, w, h); }
+  else c.drawImage(im, cx - w/2, bottom - h, w, h);
+  c.restore();
+}
+
+/* ================== PIXEL ART ================== */
+// 12x16 sprites. Chars: . transparent, k outline, s skin, h hair, c shirt, p pants, e eye, b blush, w white, m mouth
+const SPR = {
+  host: [
+    "...kkkkkk...",
+    "..khhhhhhk..",
+    ".khhhhhhhhk.",
+    ".khhssssshk.",
+    ".khsessesk..",
+    ".ksssssssk..",
+    "..ksssmssk..",
+    "...ksssk....",
+    "..kccccccck.",
+    ".kccccccccck",
+    ".kscccccccsk",
+    ".ksk.ccc.ksk",
+    "...kpppppk..",
+    "...kpp.ppk..",
+    "...kpp.ppk..",
+    "...kkk.kkk.."],
+  guest: [
+    "...kkkkkk...",
+    "..khhhhhhk..",
+    ".khhhhhhhhk.",
+    "khhssssshhhk",
+    "khsessesshhk",
+    "khsbssssbshk",
+    "khhssmsshhhk",
+    "khhksssk.hhk",
+    "khkcccccckhk",
+    ".kccccccccck",
+    ".kscccccccsk",
+    ".ksk.ccc.ksk",
+    "...kcccccck.",
+    "...kss.ssk..",
+    "...kss.ssk..",
+    "...kkk.kkk.."]
+};
+const PAL = {
+  host:  { k:"#1a1020", s:"#e0ac82", h:"#2a1a12", c:"#3d7be0", p:"#2b2f4a", e:"#1a1020", m:"#a0504a", b:"#e88" },
+  guest: { k:"#1a1020", s:"#f0c39c", h:"#3b2016", c:"#e86aa6", p:"#2b2f4a", e:"#1a1020", m:"#c0505a", b:"#f29aa0" }
+};
+function drawSprite(ctx, who, x, y, s, frame, flip){
+  const rows = SPR[who].slice();
+  if (frame){ // walk frame: shift legs
+    rows[13] = rows[13].replace(".kss.ssk..", "..kss.ssk.").replace(".kpp.ppk..", "..kpp.ppk.");
+    rows[14] = rows[14].replace(".kss.ssk..", "kss...ssk.").replace(".kpp.ppk..", "kpp...ppk.");
+    rows[15] = rows[15].replace(".kkk.kkk..", "kkk...kkk.");
+  }
+  const pal = PAL[who];
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < 12; c++){
+    const ch = rows[r][flip ? 11 - c : c]; if (!ch || ch === ".") continue;
+    ctx.fillStyle = pal[ch] || "#f0f"; ctx.fillRect(x + c*s, y + r*s, s, s);
+  }
+}
+function drawRocket(ctx, x, y, s){ // tiny gold rocket coin
+  ctx.fillStyle = "#ffcf3a"; ctx.fillRect(x, y+s, s*3, s*3); ctx.fillRect(x+s, y, s, s*5);
+  ctx.fillStyle = "#c8861a"; ctx.fillRect(x+s, y+s*2, s, s);
+  ctx.fillStyle = "#ff6a3a"; ctx.fillRect(x+s, y+s*5, s, s);
+}
+
+/* ================== WORLD RENDER (painted 3/4 hallway) ================== */
+// The hallway is made of painted segments (assets/bg/hall.jpg, one door each; hall_final.jpg for the golden door).
+// World coordinates are the painting's own pixels; the screen scale fits the painting's height.
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W, H, PX, view = { cam: 0, pos: 0, walking: false, frame: 0 }, flyers = [], lastFx = null, doorOpen = 0;
+const BG = {}; ["hall", "hall_final", "hedge", "cobble", "lair"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
+const SEG = { crop: 56, w: 1536 - 112, h: 1024, doorCx: 768, floorY: 515, feetY: 770, signY: 120 };
+function resize(){
+  const r = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); W = cv.width; H = cv.height;
+  PX = H / SEG.h;   // screen px per painting px
+}
+addEventListener("resize", resize);
+const doorX = i => i * SEG.w + (SEG.doorCx - SEG.crop);   // door centers in world px
+const CHAR_PX = 285;                                         // character height in painting px
+function L(){
+  const s = PX, cx = (view.pos - view.cam) * s, feet = SEG.feetY * s, u = s * 7;
+  return { u, s, cx, feet, host: cx - 70 * s, guest: cx + 70 * s, head: feet - (CHAR_PX + 40) * s };
+}
+function frame(t){
+  const target = doorX(S.at);
+  const d = target - view.pos;
+  view.walking = Math.abs(d) > 2;
+  view.pos += Math.sign(d) * Math.min(Math.abs(d), 6);
+  const camT = view.pos - (W / PX) / 2;
+  view.cam += (camT - view.cam) * 0.08;
+  view.frame = view.walking ? Math.floor(t / 170) % 2 : 0;
+  drawWorld(t);
+  requestAnimationFrame(frame);
+}
+function drawWorld(t){
+  const s = PX;
+  ctx.fillStyle = "#1b1230"; ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  const first = Math.floor(view.cam / SEG.w) - 1, last = Math.ceil((view.cam + W / s) / SEG.w) + 1;
+  for (let i = Math.max(0, first); i <= Math.min(5, last); i++){
+    const im = BG[i === 5 ? "hall_final" : "hall"]; if (!im.complete || !im.naturalWidth) continue;
+    const x = (i * SEG.w - view.cam) * s;
+    ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H);
+    drawDoorState(i, x, s, t);
+  }
+  // beyond the golden door: fade to dark
+  const endX = (6 * SEG.w - view.cam) * s; if (endX < W){ ctx.fillStyle = "#1b1230"; ctx.fillRect(endX, 0, W - endX, H); }
+  // the pair
+  const P = L(), u = P.u, ch = CHAR_PX * s;
+  const wf = view.walking ? (view.frame ? "walk2" : "walk1") : null;
+  shadow(P.host, P.feet, 60 * s); shadow(P.guest, P.feet + 8 * s, 55 * s);
+  drawImg(ctx, wf ? "o_" + wf : "o_idle", P.host, P.feet + (view.walking && view.frame ? -4 * s : 0), ch);
+  drawImg(ctx, wf ? "b_" + (view.frame ? "walk1" : "walk2") : "b_stand", P.guest, P.feet + 8 * s + (view.walking && !view.frame ? -4 * s : 0), ch * 0.96);
+  drawCounter(P.host, P.head, u, shownRockets ? shownRockets.host : S.rockets.host, "host");
+  drawCounter(P.guest, P.head + 10 * s, u, shownRockets ? shownRockets.guest : S.rockets.guest, "guest");
+  flyers = flyers.filter(f => f.p < 1);
+  flyers.forEach(f => {
+    f.p = Math.min(1, f.p + 0.018); if (f.p < 0) return;
+    const e = f.p < .5 ? 2*f.p*f.p : 1 - Math.pow(-2*f.p + 2, 2) / 2;
+    drawRocket(ctx, f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 120 * s, Math.max(2, u * 0.8));
+  });
+}
+function shadow(x, y, r){ ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(x, y - PX * 4, r, r * 0.28, 0, 0, 7); ctx.fill(); }
+function drawDoorState(i, x0, s, t){
+  const X = v => x0 + (v - SEG.crop) * s, Y = v => v * s;
+  const icons = ["❓", "🕵️", "🗺️", "🎬", "🌀"];
+  if (i < 5){
+    // sign above the door
+    ctx.font = `${40 * s}px serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(icons[i], X(768), Y(120)); ctx.textBaseline = "alphabetic";
+    if (doorDone(i)){ // door swung open: dark room with warm light, a ribbon in the winner's color
+      const l = X(684), r = X(856), tp = Y(212), bt = Y(505);
+      const g = ctx.createLinearGradient(0, tp, 0, bt); g.addColorStop(0, "#120a1c"); g.addColorStop(1, "#3a2340");
+      ctx.fillStyle = g; ctx.fillRect(l, tp, r - l, bt - tp);
+      ctx.fillStyle = "rgba(255,200,120,.18)"; ctx.beginPath(); ctx.moveTo(l, bt); ctx.lineTo(r, bt); ctx.lineTo(r + 60 * s, bt + 90 * s); ctx.lineTo(l - 60 * s, bt + 90 * s); ctx.fill();
+      ctx.fillStyle = "#6b3f22"; ctx.beginPath(); ctx.moveTo(l, tp); ctx.lineTo(l + 34 * s, tp + 18 * s); ctx.lineTo(l + 34 * s, bt - 6 * s); ctx.lineTo(l, bt); ctx.fill();
+      ctx.fillStyle = S.results[i] === "host" ? "#3d7be0" : "#e86aa6";
+      ctx.beginPath(); ctx.arc(X(840), Y(110), 14 * s, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `bold ${16 * s}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("★", X(840), Y(116));
+    } else if (S.at === i && S.scene === "world"){ // bouncing arrow over the next door
+      const b = Math.sin(t / 200) * 8 * s; ctx.fillStyle = "#ffcf3a";
+      ctx.beginPath(); ctx.moveTo(X(752), Y(160) + b); ctx.lineTo(X(784), Y(160) + b); ctx.lineTo(X(768), Y(182) + b); ctx.fill();
+    }
+  } else if (doorOpen > 0){ // golden doors part
+    const l = X(652), r = X(884), tp = Y(150), bt = Y(512), mid = (l + r) / 2, o = doorOpen;
+    ctx.save(); ctx.globalAlpha = o;
+    const g = ctx.createRadialGradient(mid, (tp + bt) / 2, 10, mid, (tp + bt) / 2, (r - l));
+    g.addColorStop(0, "#fff6d8"); g.addColorStop(1, "#ffcf5a"); ctx.fillStyle = g;
+    const rad = (r - l) / 2; ctx.beginPath(); ctx.moveTo(l, bt); ctx.lineTo(l, tp + rad); ctx.arc(mid, tp + rad, rad, Math.PI, 0); ctx.lineTo(r, bt); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,230,150,.35)"; ctx.beginPath(); ctx.moveTo(l, bt); ctx.lineTo(r, bt); ctx.lineTo(r + 120 * s, H); ctx.lineTo(l - 120 * s, H); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawCounter(x, y, u, n, who){
+  ctx.font = `bold ${Math.max(11, 4 * u)}px "Courier New",monospace`; ctx.textAlign = "center";
+  const w = 15 * u; ctx.fillStyle = "#000b"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w/2, y - 4*u, w, 6*u, 2*u) : ctx.rect(x - w/2, y - 4*u, w, 6*u); ctx.fill();
+  drawRocket(ctx, x - w/2 + u, y - 3.5*u, Math.max(1, u * 0.8));
+  ctx.fillStyle = who === "host" ? "#8fc0ff" : "#ffb3d6"; ctx.fillText(n, x + 2*u, y + u);
+}
+function launchRockets(from, to, n){
+  const P = L(); for (let i = 0; i < n; i++) flyers.push({ p: -i * 0.08, x0: P[from], y0: P.head, x1: P[to], y1: P.head });
+}
+function unlockAnim(){
+  const P = L(), s = PX;
+  const dx = (5 * SEG.w + 768 - SEG.crop - view.cam) * s, dy = 430 * s;
+  for (const x0 of [P.host, P.guest]) for (let i = 0; i < 10; i++) flyers.push({ p: -i * 0.1, x0, y0: P.head, x1: dx, y1: dy });
+  shownRockets = { ...S.rockets }; const t0 = performance.now();
+  const tick = () => { const t = (performance.now() - t0) / 1000; const f = Math.min(1, t / 2);
+    shownRockets = { host: Math.round(S.rockets.host * (1 - f)), guest: Math.round(S.rockets.guest * (1 - f)) };
+    doorOpen = Math.max(0, Math.min(1, (t - 2) / 1)); if (t < 3.2) requestAnimationFrame(tick); else shownRockets = null; };
+  requestAnimationFrame(tick); museumHold = Date.now() + 3600; toast("🔓 100 rockets!", 2500);
+}
+let shownRockets = null;
+
+/* ================== UI ================== */
+function bar(btns){
+  const b = $("bar"); b.innerHTML = "";
+  btns.forEach(([label, fn, dis]) => { const e = document.createElement("button"); e.textContent = label; e.disabled = !!dis; e.onclick = fn; b.appendChild(e); });
+}
+function render(){
+  // effects (both devices animate the same fx once)
+  if (S.fx && (!lastFx || lastFx !== S.fx.id)){
+    lastFx = S.fx.id;
+    if (S.fx.kind === "unlock"){ unlockAnim(); }
+    if (S.fx.kind === "rockets"){ launchRockets(S.fx.from, S.fx.to, S.fx.n); toast(`${nameOf(S.fx.to)} wins +${S.fx.n} 🚀`); }
+  }
+  $("lobby").classList.toggle("on", !role);
+  if (!role) return lobby();
+  const g = $("game");
+  if (S.scene === "game"){
+    g.classList.add("on");
+    const name = CONFIG.doors[S.at], mod = GAMES[name];
+    if (mod) mod.view(g); else placeholderGame(g, name);
+  } else if (S.scene === "museum"){
+    const wait = museumHold - Date.now();
+    if (wait > 0){ g.classList.remove("on"); setTimeout(render, wait + 20); }
+    else { g.classList.add("on"); museumView(g); }
+  } else g.classList.remove("on");
+
+  if (S.scene === "world"){
+    const atFinal = S.at === 5, total = S.rockets.host + S.rockets.guest;
+    const btns = [];
+    if (!atFinal && !doorDone(S.at)) btns.push([`Enter door ${S.at + 1}`, () => act({ t: "enter" })]);
+    if (atFinal) btns.push([`Unlock with ${total} 🚀`, () => act({ t: "enter" }), total < 100]);
+    if (canWalk()) btns.push(["Walk →", () => act({ t: "walk" })]);
+    bar(btns);
+  } else bar([]);
+}
+function placeholderGame(el, name){
+  el.innerHTML = `<h2>Door ${S.at + 1}: ${name}</h2><p>This mini-game is being built.<br>Test result:</p>`;
+  if (role === "host"){
+    ["host", "guest"].forEach(w => { const b = document.createElement("button"); b.textContent = nameOf(w) + " wins"; b.style.margin = "6px"; b.onclick = () => act({ t: "finish", winner: w }); el.appendChild(b); });
+  } else el.insertAdjacentHTML("beforeend", "<p>Waiting…</p>");
+}
+function lobby(){
+  const l = $("lobby");
+  const code = Math.random().toString(36).slice(2, 8);
+  const base = location.origin + location.pathname;
+  l.innerHTML = `<h2>🎂 Birthday game</h2>
+    <p>Only you (${CONFIG.hostName}) see this page.</p>
+    <button id="mk">Create our room</button>
+    <button id="tst" style="background:#2c244b">Solo test</button>`;
+  $("mk").onclick = () => {
+    const her = `${base}?room=${code}`, mine = `${base}?room=${code}&as=host`;
+    l.innerHTML = `<h3>Your link (open this first):</h3><input readonly value="${mine}"><button id="go">Open my side</button>
+      <h3>Her link (send this):</h3><input readonly value="${her}"><button id="cp">Copy her link</button>`;
+    $("go").onclick = () => location.href = mine;
+    $("cp").onclick = () => navigator.clipboard.writeText(her).then(() => toast("Copied"));
+  };
+  $("tst").onclick = () => location.href = base + "?solo=1";
+}
+
+/* ================== QUICK HIDE ================== */
+$("hideBtn").onclick = () => { $("cover").classList.add("on"); document.title = "Notes"; };
+(() => { let t; const h = $("coverTitle");
+  const down = () => t = setTimeout(() => { $("cover").classList.remove("on"); document.title = "For you"; }, 1500);
+  const up = () => clearTimeout(t);
+  h.addEventListener("touchstart", down); h.addEventListener("mousedown", down);
+  h.addEventListener("touchend", up); h.addEventListener("mouseup", up);
+})();
+// Escape key also hides on desktop
+addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click(); });
+
+/* ================== BOOT ================== */
+resize();
+if (role === "host") startHost(); else if (role === "guest") startGuest(); else render();
+view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
