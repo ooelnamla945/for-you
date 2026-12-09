@@ -315,11 +315,11 @@ GAMES.Quiz = {
       if (g.reveal || g.ans[by] != null) return false;
       g.ans[by] = a.opt;
       if (a.opt === 0 && !g.first){ g.first = by; g.score[by]++; }   // option 0 = correct answer
-      if (g.ans.host != null && g.ans.guest != null) g.reveal = true;
+      if (g.ans.host != null && g.ans.guest != null){ g.reveal = true; g.rid = S.v + 1; }   // rid: unique id of this reveal
       return;
     }
     if (a.k === "next"){
-      if (!g.reveal || a.at !== (g.bonus ? "b" : "q") + g.i) return false;   // ignore duplicate "next"
+      if (!g.reveal || a.at !== g.rid) return false;   // ignore duplicate or late "next"
       const last = g.i >= g.list.length - 1;
       if (!last){ g.i++; quizNewQ(g); return; }
       if (g.score.host !== g.score.guest){ g.done = true; g.reveal = false; return; }
@@ -354,10 +354,11 @@ GAMES.Quiz = {
     if (g.reveal) w.textContent = g.first ? `⚡ ${nameOf(g.first)} got it first!` : "Nobody got it 😅";
     else if (g.ans[mine] != null) w.textContent = `Waiting for ${nameOf(them)}…`;
     else if (g.ans[them] != null) w.textContent = `${nameOf(them)} already answered!`;
-    // host moves on automatically after the reveal
-    if (g.reveal && (role === "host" || solo)){
-      const key = (g.bonus ? "b" : "q") + g.i;
-      if (GAMES.Quiz._t !== key){ GAMES.Quiz._t = key; setTimeout(() => act({ t: "game", k: "next", at: key }), 2600); }
+    if (g.reveal){
+      // either player can move on right away; the host also moves on by itself after a few seconds
+      const nb = document.createElement("button"); nb.textContent = "Next ▶"; nb.style.marginTop = "10px";
+      nb.onclick = () => act({ t: "game", k: "next", at: g.rid }); el.appendChild(nb);
+      if ((role === "host" || solo) && GAMES.Quiz._t !== g.rid){ const rid = GAMES.Quiz._t = g.rid; setTimeout(() => { if (S.game && S.game.rid === rid && S.game.reveal) act({ t: "game", k: "next", at: rid }); }, 3500); }
     }
   }
 };
