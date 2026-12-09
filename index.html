@@ -135,7 +135,7 @@ let S = fresh();
 const params = new URLSearchParams(location.search.replace(/[?&]+/g, "&"));   // tolerate typos like "&?solo=1"
 const room = params.get("room");
 const solo = params.has("solo");
-let role = solo ? "host" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
+let role = solo ? "guest" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
 let peer = null, conn = null;
 const me = () => role, other = () => (role === "host" ? "guest" : "host");
 const nameOf = r => r === "host" ? CONFIG.hostName : CONFIG.guestName;
@@ -177,16 +177,16 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v7";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v8";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
   load();
   if (solo){
-    const sw = () => { status("solo test · playing as " + nameOf(role)); };
-    $("status").onclick = () => { role = role === "host" ? "guest" : "host"; sw(); render(); };
-    sw(); render(); return;
+    const sw = () => { status("solo test · you are " + nameOf(role) + " · " + nameOf(other()) + " is a bot (tap to swap) · " + BUILD); };
+    $("status").onclick = () => { role = role === "host" ? "guest" : "host"; bot.key = null; sw(); render(); };
+    sw(); render(); setInterval(botTick, 700); return;
   }
   render();
   const open = async () => {
@@ -241,6 +241,56 @@ async function startGuest(){
   });
 }
 function onRemoteState(old){ render(); }
+
+/* ================== SOLO TEST BOT ================== */
+// In ?solo=1 the other player is played by the computer, so one phone can try the whole experience.
+const bot = { key: null, t: 0 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+function botPlan(){   // returns [situationKey, delayMs, action] or null
+  if (S.scene !== "game" || !S.game) return null;
+  const g = S.game, B = other(), name = CONFIG.doors[S.at];
+  if (name === "Quiz" && !g.done && !g.reveal && g.ans[B] == null){
+    const right = Math.random() < 0.5;
+    return [`q${g.bonus}${g.i}${g.list[g.i]}`, rnd(2500, 7000), { t: "game", k: "ans", opt: right ? 0 : 1 + (Math.random() * 3 | 0) }];
+  }
+  if (name === "Codenames" && !g.done){
+    const unf = k => g.key.map((x, i) => x === k && !g.found[i] ? i : -1).filter(i => i >= 0);
+    if (g.giver === B && !g.clue){
+      const w = CN.words[unf(B + "-ok")[0]] || "";
+      return [`cg${S.v}`, rnd(2500, 4500), { t: "game", k: "clue", w: `بتبدأ بحرف "${w[0] || "؟"}" و فيها ${[...w.replace(/\s/g, "")].length} حروف`, n: 1 }];
+    }
+    if (g.giver !== B && g.clue){
+      if (g.picks >= 1 && Math.random() < 0.5) return [`cs${S.v}`, rnd(1500, 3000), { t: "game", k: "stop" }];
+      const good = unf(g.giver + "-ok"), any = g.key.map((_, i) => i).filter(i => !g.found[i] && !g.miss.includes(i));
+      const pool = Math.random() < 0.7 && good.length ? good : any;
+      return [`cp${S.v}`, rnd(2500, 5000), { t: "game", k: "pick", i: pool[Math.random() * pool.length | 0] }];
+    }
+  }
+  if (name === "Countries" && !g.done){
+    const c = COUNTRIES[g.i], p = [0.12, 0.3, 0.55][g.clue] || 0.55;
+    return [`co${g.i}.${g.clue}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: c.name } : null];
+  }
+  if (name === "Movies" && !g.done){
+    const mv = MOVIES[g.i], p = [0.12, 0.3, 0.55][g.hint] || 0.55;
+    return [`mv${g.i}.${g.hint}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: mv.name } : null];
+  }
+  return null;
+}
+function botTick(){
+  if (!solo) return;
+  if (S.scene !== "game"){ bot.done = {}; bot.key = null; return; }
+  const now = Date.now();
+  if (bot.key && now >= bot.t){
+    const plan = botPlan();   // only act if the situation hasn't changed meanwhile
+    if (plan && plan[0] === bot.key && bot.a) apply(bot.a, other());
+    bot.key = null; bot.a = null; bot.done = bot.done || {}; bot.done[bot.key0] = 1; return;
+  }
+  if (bot.key) return;
+  const plan = botPlan(); if (!plan) return;
+  bot.done = bot.done || {};
+  if (bot.done[plan[0]]) return;   // already decided for this situation
+  bot.key = bot.key0 = plan[0]; bot.t = now + plan[1]; bot.a = plan[2];
+}
 
 /* ================== GAME RULES (host) ================== */
 const GAMES = {}; // mini-games register here: GAMES[name] = {init(), reduce(a,by), view(el)}
@@ -1146,7 +1196,7 @@ $("inviteBtn").onclick = async () => {
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
 $("rsNo").onclick = () => $("restartAsk").classList.remove("on");
 $("rsYes").onclick = () => { $("restartAsk").classList.remove("on"); act({ t: "restart" }); };
-if (params.has("nettest")) netTest(); else if (role === "host") startHost(); else if (role === "guest") startGuest(); else render();
+if (params.has("nettest")) netTest(); else if (solo || role === "host") startHost(); else if (role === "guest") startGuest(); else render();
 // ?nettest=1 : checks whether this phone can reach the relay server (for debugging connection trouble)
 async function netTest(){
   document.body.innerHTML = '<pre id="nt" style="color:#fff;padding:16px;white-space:pre-wrap;font:14px monospace">Testing the network… (10 s)</pre>';
