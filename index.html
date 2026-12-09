@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Cairo:wght@500;700&family=Lora:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Cairo:wght@500;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>For you</title>
 <style>
@@ -82,9 +82,9 @@
   .gtop{position:absolute;left:-2px;right:-2px;top:-24px;height:22px;background:linear-gradient(rgba(255,240,200,.35),rgba(255,255,255,.08));border:2px solid rgba(255,214,140,.85);border-bottom:none;transform:skewX(-35deg);transform-origin:bottom}
   .glass::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.22) 26%,transparent 33%);pointer-events:none;animation:shine 5s ease-in-out infinite}
   @keyframes cubein{from{transform:scale(.3) translateY(30vh);opacity:0}}@keyframes floaty{50%{transform:translateY(-10px)}}@keyframes shine{0%,60%{transform:translateX(-60%)}100%{transform:translateX(80%)}}
-  #cube .ltext{position:absolute;inset:6% 7%;overflow-y:auto;scrollbar-width:none;color:#fffaf0;text-shadow:0 1px 3px rgba(40,20,0,.85),0 0 10px rgba(255,190,90,.45);text-align:center;
-    font-family:"Lora",Georgia,"Times New Roman",serif;font-weight:500;font-size:max(14px,4.4cqw);line-height:1.55;-webkit-mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);padding:4% 0}
-  #cube .ltext::-webkit-scrollbar{display:none}#cube .ltext p{margin:0 0 .6em;opacity:1;transform:none;filter:none}#cube .lhead,#cube .lend{font-size:1.15em;font-weight:600;font-style:italic;color:#ffd38a}#cube .lsign{text-align:right;padding-right:4%}
+  #cube .ltext{position:absolute;inset:6% 7%;overflow-y:auto;scrollbar-width:none;color:#fff3d6;text-shadow:0 0 8px rgba(255,200,110,.9),0 0 2px #a8641a;text-align:center;
+    font-family:"Dancing Script","Segoe Script",cursive,Georgia,serif;font-size:max(15px,5.6cqw);line-height:1.38;-webkit-mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);padding:4% 0}
+  #cube .ltext::-webkit-scrollbar{display:none}#cube .ltext p{margin:0 0 .6em;opacity:1;transform:none;filter:none}#cube .lhead,#cube .lend{font-size:1.2em;font-weight:bold;color:#ffd38a}#cube .lsign{text-align:right;padding-right:4%}
   #cube .caret{display:inline-block;width:.08em;height:1em;background:#ffe3a3;margin-left:2px;vertical-align:-.12em;animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:0}}
   .lart{position:relative;container-type:inline-size;width:min(100%,calc((100vh - 80px)*2/3));aspect-ratio:2/3;background:url(assets/bg/letter.jpg) center/100% 100%;border-radius:6px;box-shadow:0 10px 40px #000a,0 0 60px #ffcf6a33;animation:lpop .9s cubic-bezier(.2,1.3,.4,1)}
   @keyframes lpop{from{transform:scale(.6) rotate(-3deg);opacity:0}}
@@ -198,7 +198,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v12";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v11";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
