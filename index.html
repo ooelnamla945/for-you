@@ -212,7 +212,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v17";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v18";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -965,8 +965,12 @@ function mazeCutscene(cv, g, done){
     else if (t < 7.2){                              // he's down, she takes all his rockets
       drawImg(x, "o_defeat", ox, ground, CH * 0.85); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "All his rockets are yours!";
     } else if (t < 8.6){                            // kiss
-      drawImg(x, "o_defeat", ox, ground, CH * 0.85); drawImg(x, "b_kiss", ox - W * 0.2, ground, CH * 0.8);
-      x.font = `${c * 1.2}px serif`; x.textAlign = "center"; x.fillText("💋", ox, ground - CH * 0.6 - (t - 7.2) * c);
+      // she leans in right next to him and the kiss lands on his cheek
+      const lean = Math.min(1, (t - 7.2) / 0.5), bx = ox - W * 0.26 + W * 0.13 * lean;
+      drawImg(x, "o_defeat", ox, ground, CH * 0.85); drawImg(x, "b_kiss", bx, ground, CH * 0.8);
+      if (t > 7.7){ const k = Math.min(1, (t - 7.7) / 0.25); x.save(); x.globalAlpha = k; x.font = `${c * (0.9 + 0.5 * (1 - k))}px serif`; x.textAlign = "center"; x.textBaseline = "middle";
+        x.fillText("💋", ox - CH * 0.075, ground - CH * 0.85 * 0.57); x.restore();
+        x.font = `${c * 0.7}px serif`; x.textAlign = "center"; for (let i = 0; i < 3; i++) x.fillText("💕", ox + CH * (0.1 + i * 0.07), ground - CH * (0.75 + 0.12 * i) - (t - 7.7) * c * 0.8); }
     } else if (t < 9.8){                            // he blushes, rockets come back
       drawImg(x, "o_shy", ox, ground, CH * 0.8); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "…and back again 💛";
     } else { drawImg(x, "o_idle", ox, ground, CH); drawImg(x, "b_stand", W * 0.42, ground, CH * 0.97); }
