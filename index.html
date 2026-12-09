@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Cairo:wght@500;700&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>For you</title>
 <style>
@@ -80,6 +80,8 @@
   .ltext .lhead{font-size:1.35em;font-weight:bold;color:#8b1e3f}.ltext .lend{font-size:1.2em;font-weight:bold;color:#8b1e3f}.ltext .lsign{text-align:right;font-size:1.15em;padding-right:6%}
   .paper{background:#fbf4e2;color:#2a2238;max-width:520px;width:100%;max-height:85vh;overflow:auto;padding:22px;border-radius:4px;text-align:left}
   .paper pre{white-space:pre-wrap;font:17px/1.6 Georgia,serif;margin:0 0 16px}
+  .sugg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:4px;margin:6px 0}.sugg .chip{flex:none;padding:8px 14px;font-size:17px;background:#3a2f63;border-bottom-color:#211a3d;border-radius:18px}
+  [dir=rtl],[dir=rtl] *,.cn{font-family:"Cairo",Tahoma,"Segoe UI",sans-serif;letter-spacing:0}
   #cbody{display:flex;flex-direction:column;gap:6px}
 </style>
 </head>
@@ -177,14 +179,14 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v8";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v9";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
   load();
   if (solo){
-    const sw = () => { status("solo test · you are " + nameOf(role) + " · " + nameOf(other()) + " is a bot (tap to swap) · " + BUILD); };
+    const sw = () => { status("solo · you: " + nameOf(role) + " · bot: " + nameOf(other()) + " · " + BUILD); };
     $("status").onclick = () => { role = role === "host" ? "guest" : "host"; bot.key = null; sw(); render(); };
     sw(); render(); setInterval(botTick, 700); return;
   }
@@ -268,7 +270,7 @@ function botPlan(){   // returns [situationKey, delayMs, action] or null
   }
   if (name === "Countries" && !g.done){
     const c = COUNTRIES[g.i], p = [0.12, 0.3, 0.55][g.clue] || 0.55;
-    return [`co${g.i}.${g.clue}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: c.name } : null];
+    return [`co${g.i}.${g.clue}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: c.ar } : null];
   }
   if (name === "Movies" && !g.done){
     const mv = MOVIES[g.i], p = [0.12, 0.3, 0.55][g.hint] || 0.55;
@@ -297,7 +299,7 @@ const GAMES = {}; // mini-games register here: GAMES[name] = {init(), reduce(a,b
 function reducer(a, by){
   switch (a.t){
     case "restart": {          // Omar only: back to the first door, 50 rockets each
-      if (by !== "host") return false;
+      if (by !== "host" && !solo) return false;
       const v = S.v; S = fresh(); S.v = v; S.fx = { kind: "restart", id: v }; return;
     }
     case "walk":
@@ -336,26 +338,26 @@ function canWalk(){ return S.scene === "world" && S.at < 5 && doorDone(S.at); }
 // Both answer every question. The first correct answer scores. Tie at the end -> bonus questions.
 const QUIZ = [
   // [category, question, correct answer, ...wrong answers]
-  ["Medicine", "Which organ makes insulin?", "Pancreas", "Liver", "Kidney", "Spleen"],
-  ["Medicine", "Normal adult resting heart rate?", "60–100 bpm", "30–50 bpm", "110–150 bpm", "150–200 bpm"],
-  ["Medicine", "Which vitamin does your skin make from sunlight?", "Vitamin D", "Vitamin C", "Vitamin B12", "Vitamin A"],
-  ["Medicine", "What is the largest organ of the human body?", "Skin", "Liver", "Brain", "Lungs"],
-  ["One Piece", "What was the Straw Hats' first ship?", "Going Merry", "Thousand Sunny", "Red Force", "Moby Dick"],
-  ["One Piece", "Which Devil Fruit did Luffy eat?", "Gomu Gomu no Mi", "Mera Mera no Mi", "Hana Hana no Mi", "Bara Bara no Mi"],
-  ["One Piece", "How many swords does Zoro fight with?", "Three", "Two", "One", "Four"],
-  ["Attack on Titan", "Who turns out to be the Colossal Titan?", "Bertholdt", "Reiner", "Annie", "Zeke"],
-  ["Attack on Titan", "What is the outermost of the three walls?", "Wall Maria", "Wall Rose", "Wall Sina", "Wall Shiganshina"],
-  ["Attack on Titan", "Who is called humanity's strongest soldier?", "Levi", "Erwin", "Mikasa", "Hange"],
-  ["Music", "Who sang “Enta Omri”?", "Umm Kulthum", "Fairuz", "Warda", "Abdel Halim Hafez"],
-  ["Music", "Which band released “Bohemian Rhapsody”?", "Queen", "The Beatles", "Pink Floyd", "Led Zeppelin"],
-  ["Music", "Who sang “Nour El Ain” (1996)?", "Amr Diab", "Mohamed Mounir", "Tamer Hosny", "Hakim"],
-  ["Cinema", "Who directed “Inception”?", "Christopher Nolan", "Steven Spielberg", "James Cameron", "Ridley Scott"],
-  ["Cinema", "Which movie has the line “I'm the king of the world!”?", "Titanic", "Gladiator", "The Lion King", "Braveheart"]
+  ["طب", "أنهي عضو بيفرز الإنسولين؟", "البنكرياس", "الكبد", "الكلى", "الطحال"],
+  ["طب", "معدل ضربات القلب الطبيعي لشخص بالغ وهو مرتاح؟", "60–100 نبضة/دقيقة", "30–50 نبضة/دقيقة", "110–150 نبضة/دقيقة", "150–200 نبضة/دقيقة"],
+  ["طب", "أنهي فيتامين الجلد بيصنعه من الشمس؟", "فيتامين د", "فيتامين ج", "فيتامين ب12", "فيتامين أ"],
+  ["طب", "إيه أكبر عضو في جسم الإنسان؟", "الجلد", "الكبد", "المخ", "الرئتين"],
+  ["ون بيس", "إيه أول سفينة لطاقم قبعة القش؟", "جوينج ميري", "ثاوزند صني", "ريد فورس", "موبي ديك"],
+  ["بوكو نو هيرو", "مين كان مدرب ميدوريا في آرك أوفرهول؟", "نايت اي", "إيريزر هيد", "ميدنايت", "جران تورينو"],
+  ["ون بيس", "زورو بيحارب بكام سيف؟", "تلاتة", "اتنين", "واحد", "أربعة"],
+  ["هجوم العمالقة", "مين طلع العملاق الهائل (الكولوسال)؟", "بيرتولت", "راينر", "آني", "زيك"],
+  ["هجوم العمالقة", "إيه السور الخارجي من الأسوار التلاتة؟", "سور ماريا", "سور روز", "سور سينا", "سور شيغانشينا"],
+  ["هجوم العمالقة", "مين اللي بيسموه أقوى جندي في البشرية؟", "ليفاي", "إروين", "ميكاسا", "هانجي"],
+  ["موسيقى", "مين لحّن أغنية فيروز «كيفك إنت»؟", "زياد الرحباني", "عاصي الرحباني", "منصور الرحباني", "فيلمون وهبي"],
+  ["موسيقى", "أنهي فرقة غنت «Bohemian Rhapsody»؟", "كوين", "البيتلز", "بينك فلويد", "ليد زبلين"],
+  ["موسيقى", "مين غنى «نور العين» سنة 1996؟", "عمرو دياب", "محمد منير", "تامر حسني", "حكيم"],
+  ["سينما", "مين أخرج فيلم «Inception»؟", "كريستوفر نولان", "ستيفن سبيلبرج", "جيمس كاميرون", "ريدلي سكوت"],
+  ["سينما", "ابن فورست جامب كان اسمه إيه؟", "فورست", "تايلور", "بابا", "جورج"]
 ];
 const QUIZ_BONUS = [
-  ["Bonus · Medicine", "Which blood type is the universal donor?", "O negative", "AB positive", "A negative", "B positive"],
-  ["Bonus · One Piece", "What kind of animal is Chopper?", "A reindeer", "A raccoon", "A dog", "A bear"],
-  ["Bonus · Cinema", "Who starred in “Al-Irhab wal Kabab” (1992)?", "Adel Imam", "Ahmed Zaki", "Mahmoud Abdel Aziz", "Nour El-Sherif"]
+  ["سؤال إضافي · طب", "أنهي فصيلة دم بتتبرع للكل؟", "O سالب", "AB موجب", "A سالب", "B موجب"],
+  ["سؤال إضافي · ون بيس", "تشوبر حيوان إيه؟", "رنة", "راكون", "كلب", "دب"],
+  ["سؤال إضافي · سينما", "مين بطل فيلم «الإرهاب والكباب» (1992)؟", "عادل إمام", "أحمد زكي", "محمود عبد العزيز", "نور الشريف"]
 ];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const quizQ = g => (g.bonus ? QUIZ_BONUS : QUIZ)[g.list[g.i]];
@@ -393,10 +395,10 @@ GAMES.Quiz = {
       return;
     }
     const q = quizQ(g), total = g.bonus ? "tie-breaker" : `${g.i + 1}/${QUIZ.length}`;
-    el.innerHTML = `${sc}<div class="qc">${q[0]} · ${total}</div><h2 class="qq">${q[1]}</h2><div class="qo"></div><p class="qw"></p>`;
+    el.innerHTML = `${sc}<div class="qc" dir="rtl">${q[0]} · ${total}</div><h2 class="qq" dir="rtl">${q[1]}</h2><div class="qo"></div><p class="qw"></p>`;
     const box = el.querySelector(".qo");
     g.opts.forEach(o => {
-      const b = document.createElement("button"); b.textContent = q[2 + o];
+      const b = document.createElement("button"); b.dir = "rtl"; b.textContent = q[2 + o];
       if (g.reveal){ b.style.background = o === 0 ? "#2f9e55" : (g.ans[mine] === o ? "#c0392b" : "#3a3160"); }
       else if (g.ans[mine] === o) b.style.background = "#d18b1f";
       b.disabled = g.ans[mine] != null || g.reveal;
@@ -421,24 +423,41 @@ GAMES.Quiz = {
 // Clues get easier; either player can ask for the next clue. First correct typed answer wins the country.
 const MAP = {"cols":84,"rows":72,"grid":["##########..........................................####################............","######TTTTT...............TTTTTTT...................#####################...........","######TTTTTT..........TTTTTTTTTTTTTT................TTTT##################..........","#####TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT.........TTTTTTTTT#################.........","#..##TTTT.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#################........",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT###################......",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT###############........",".....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT##############........","....##.TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################........",".......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........","....#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........","......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT#############..........",".#.....#TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT##############.........","........TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT################......","..#.....TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTYYYYYY#####T##################.....",".........TTT.TTTTTT..TTTTTTTTTT.TT.TTYYYYYYYYYYYYYYYY##############################.","..........#...TTTT......TTTTT......TTYYYYYYYYYYYYYY#################################","...................................YYYYYYYYYYYYYYYYY################################",".............................#....YYYYYYYYYYYYYYYYYY################################","#####...................#####......YYYYYYYYYYYYYYYY#################################","........................####.......YYYYYYYYYYYYYYYY#################################","..................................##YYYYYYYYYYYYYY##################################","..................................##YYYYYYYYYYYY####################################",".................................##YYYYYYYYYY#######################################","................................#PPYYYYYYYYJ########################################","................................PPPYYYYYYJJJ########################################","...............................PPPJJYYYJJJJJJ#######################################","...............................PPPJJJJJJJJJJJSS#####################################","##............................PPPPJJJJJJJSSSSSSSSS##################################","#EEEEEEEE........EEEEEEE......PPPJJJJJSSSSSSSSSSSSSS################################","#EEEEEEEEEEEE..EEEEEEEEEEEEEEEPPPJJJJJJJSSSSSSSSSSSSSS##############################","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPPJJJJJJJJSSSSSSSSSSSSSSS############################","EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPPJJJJJJJSSSSSSSSSSSSSSSSSS##########################","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEPJJJJJSSSSSSSSSSSSSSSSSSSSSS##############......#####","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEJJJJSSSSSSSSSSSSSSSSSSSSSSSSS###########........####","#EEEEEEEEEEEEEEEEEEEEEEEE.EEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS##........####","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS##........###","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEESSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.......###","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS........##","#EEEEEEEEEEEEEEEEEEEEEEEEEEE.....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.........","#EEEEEEEEEEEEEEEEEEEEEEEEEEEE.....SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS........","#EEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS......","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.#.QQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.QQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSQQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSQQQ.","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS#","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################.......SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################.........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","#######################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS","########################################...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS#","#########################################..........SSSSSSSSSSSSSSSSSSSSSSSS#########","###########################################.........SSSSSSSSSSSSSSSSSSSSS###########","############################################.........SSSSSSSSSSSSSSSSSSS############","############################################..........SSSSSSSSSSSSSSSSS#############","#############################################........S.SS###########SS##############","#############################################........S.SS###########################","#############################################...........############################","##############################################.#........############################","##############################################.........#############################"],"cities":{"Doha":[82.6,45.5],"Riyadh":[67.9,47.1],"Amman":[34.9,27.9],"Jerusalem":[32.7,28.4],"Cairo":[20.6,33.0]}};
 const COUNTRIES = [
-  // code, name, visited together?, aliases, clues (hard -> easy)
-  { k:"T", name:"Turkey", gold:true, al:["turkey","turkiye","türkiye","تركيا"],
-    clues:["It grows most of the world's hazelnuts.", "One of its cities sits on two continents.", "Istanbul and Cappadocia are here."] },
-  { k:"J", name:"Jordan", gold:false, al:["jordan","الاردن","اردن"],
-    clues:["Its Red Sea coastline is only about 26 km long.", "Wadi Rum's red desert is here, where “The Martian” was filmed.", "Petra, the rose-red city, is here."] },
-  { k:"Q", name:"Qatar", gold:true, al:["qatar","قطر"],
-    clues:["Its national day is December 18.", "It hosted the first FIFA World Cup in the Arab world.", "Someone who loves you lives here, in Doha 💙"] },
-  { k:"Y", name:"Syria", gold:false, al:["syria","سوريا","سورية","سوريه"],
-    clues:["The famous laurel soap of Aleppo comes from here.", "Its capital is often called the oldest continuously inhabited capital in the world.", "The Umayyad Mosque is in its capital, Damascus."] },
-  { k:"P", name:"Palestine", gold:false, al:["palestine","فلسطين"],
-    clues:["Its embroidery, tatreez, is on UNESCO's heritage list.", "Knafeh Nabulsiyeh is named after one of its cities.", "Al-Aqsa Mosque is in its capital, Al-Quds."] },
-  { k:"S", name:"Saudi Arabia", gold:true, al:["saudiarabia","saudi","ksa","السعودية","السعوديه","سعودية","سعوديه","المملكهالعربيهالسعوديه"],
-    clues:["It's the largest country in the world with no permanent river.", "AlUla and the “Edge of the World” cliffs are here.", "Mecca and Medina are here."] },
-  { k:"E", name:"Egypt", gold:true, al:["egypt","مصر","masr","misr"],
-    clues:["Naguib Mahfouz, the only Arab Nobel laureate in Literature, was born here.", "A canal opened here in 1869 connects two seas.", "Someone is having a birthday here this week 🎂"] }
+  // code, Arabic name, English name, visited together?, aliases, clues (hard -> easy)
+  { k:"T", ar:"تركيا", name:"Turkey", gold:true, al:["turkey","turkiye","türkiye","تركيا"],
+    clues:["بتزرع أغلب البندق في العالم.", "واحدة من مدنها قاعدة على قارتين.", "إسطنبول وكابادوكيا فيها."] },
+  { k:"J", ar:"الأردن", name:"Jordan", gold:false, al:["jordan","الاردن","اردن"],
+    clues:["ساحلها على البحر الأحمر حوالي 26 كيلو بس.", "صحراء وادي رم الحمرا فيها، واتصور فيها فيلم «The Martian».", "البتراء، المدينة الوردية، فيها."] },
+  { k:"Q", ar:"قطر", name:"Qatar", gold:true, al:["qatar","قطر"],
+    clues:["عيدها الوطني يوم 18 ديسمبر.", "استضافت أول كأس عالم في الوطن العربي.", "فيها حد بيحبك، في الدوحة 💙"] },
+  { k:"Y", ar:"سوريا", name:"Syria", gold:false, al:["syria","سوريا","سورية","سوريه"],
+    clues:["صابون الغار الحلبي المشهور جاي من هنا.", "عاصمتها بيقولوا عليها أقدم عاصمة مسكونة في العالم.", "الجامع الأموي في عاصمتها دمشق."] },
+  { k:"P", ar:"فلسطين", name:"Palestine", gold:false, al:["palestine","فلسطين"],
+    clues:["التطريز بتاعها على قائمة اليونسكو للتراث.", "الكنافة النابلسية اسمها على اسم واحدة من مدنها.", "المسجد الأقصى في عاصمتها القدس."] },
+  { k:"S", ar:"السعودية", name:"Saudi Arabia", gold:true, al:["saudiarabia","saudi","ksa","السعودية","السعوديه","سعودية","سعوديه","المملكهالعربيهالسعوديه"],
+    clues:["أكبر دولة في العالم مفيهاش ولا نهر دائم.", "العُلا وجرف «حافة العالم» فيها.", "مكة والمدينة فيها."] },
+  { k:"E", ar:"مصر", name:"Egypt", gold:true, al:["egypt","مصر","masr","misr"],
+    clues:["نجيب محفوظ، العربي الوحيد اللي خد نوبل في الأدب، اتولد هنا.", "فيها قناة اتفتحت سنة 1869 بتوصل بين بحرين.", "فيه حد عيد ميلاده هنا الأسبوع ده 🎂"] }
 ];
+// Suggestions while typing: the answers plus look-alikes, so picking from the list doesn't give it away.
+const COUNTRY_LIST = [
+  ["مصر","Egypt"],["السعودية","Saudi Arabia","KSA","Kingdom of Saudi Arabia","المملكة العربية السعودية"],["قطر","Qatar"],["الأردن","Jordan"],["فلسطين","Palestine"],["سوريا","Syria"],["تركيا","Turkey","Türkiye"],
+  ["لبنان","Lebanon"],["العراق","Iraq"],["الكويت","Kuwait"],["الإمارات","UAE","United Arab Emirates"],["البحرين","Bahrain"],["عُمان","Oman"],["اليمن","Yemen"],
+  ["السودان","Sudan"],["ليبيا","Libya"],["تونس","Tunisia"],["الجزائر","Algeria"],["المغرب","Morocco"],["موريتانيا","Mauritania"],["الصومال","Somalia"],
+  ["جيبوتي","Djibouti"],["إريتريا","Eritrea"],["إثيوبيا","Ethiopia"],["تشاد","Chad"],["إيران","Iran"],["اليونان","Greece"],["قبرص","Cyprus"],
+  ["إيطاليا","Italy"],["إسبانيا","Spain"],["فرنسا","France"],["ألمانيا","Germany"],["بريطانيا","United Kingdom","UK","England"],["روسيا","Russia"],
+  ["أذربيجان","Azerbaijan"],["جورجيا","Georgia"],["أرمينيا","Armenia"],["باكستان","Pakistan"],["الهند","India"],["الصين","China"],["اليابان","Japan"],
+  ["كوريا الجنوبية","South Korea","Korea"],["ماليزيا","Malaysia"],["إندونيسيا","Indonesia"],["أمريكا","USA","United States","America"],["البرازيل","Brazil"]
+];
+function suggestCountries(q){
+  const n = normName(q); if (!n) return [];
+  const strip = x => x.startsWith("ال") ? x.slice(2) : x;
+  const hit = names => names.some(nm => { const x = normName(nm);
+    return x.startsWith(n) || (strip(n).length >= 2 && strip(x).startsWith(strip(n))) || nm.split(/\s+/).some(w => normName(w).startsWith(n)); });
+  return COUNTRY_LIST.filter(hit).slice(0, 6).map(c => c[0]);
+}
 const PATH = ["Doha", "Riyadh", "Amman", "Jerusalem", "Cairo"];
-const normName = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u0652]/g, "")
+const normName = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u0655]/g, "")
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^the\s+/, "").replace(/[^a-z\u0600-\u06ff]/g, "");
 const isRight = (c, s) => { const n = normName(s); return n && c.al.some(a => { const x = normName(a); return n === x || ("ال" + n) === x || n === ("ال" + x); }); };
 
@@ -471,9 +490,9 @@ GAMES.Countries = {
       const w = countryWinner(g), tie = n("host") === n("guest");
       if (!body.dataset.done){
         body.dataset.done = 1;
-        body.innerHTML = `<h2 class="qq">💚 These are the countries between us</h2>
-          <p style="text-align:center">From ${CONFIG.hostName} in Doha to ${CONFIG.guestName} in Egypt: Qatar → Saudi Arabia → Jordan → Palestine → Egypt.<br>The gold ones are where we've been together.</p>
-          <p style="text-align:center"><b>${tie ? `It's a tie, so the birthday girl wins! 🎂` : `${nameOf(w)} guessed more countries!`}</b> +${CONFIG.reward} 🚀</p>
+        body.innerHTML = `<h2 class="qq" dir="rtl">💚 دي الدول اللي بينا</h2>
+          <p style="text-align:center" dir="rtl">من ${CONFIG.hostName === "Omar" ? "عمر" : CONFIG.hostName} في الدوحة لـ${CONFIG.guestName === "Bassant" ? "بسنت" : CONFIG.guestName} في مصر: قطر ← السعودية ← الأردن ← فلسطين ← مصر.<br>الدهبي هي الأماكن اللي رحناها سوا.</p>
+          <p style="text-align:center" dir="rtl"><b>${tie ? `تعادل، يبقى صاحبة عيد الميلاد تكسب! 🎂` : `${nameOf(w)} عرف دول أكتر!`}</b> +${CONFIG.reward} 🚀</p>
           <button id="cend">Back to the path</button>`;
         $("cend").onclick = () => act({ t: "game", k: "end" });
       }
@@ -481,15 +500,21 @@ GAMES.Countries = {
     }
     const c = COUNTRIES[g.i];
     const keep = body.querySelector("#cin"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
-    body.innerHTML = `<div class="qc">Country ${g.i + 1} of ${COUNTRIES.length}</div>
-      <ol class="clues">${c.clues.slice(0, g.clue + 1).map(t => `<li>${t}</li>`).join("")}</ol>
-      <div class="row"><input id="cin" placeholder="Type the country…" autocomplete="off"><button id="cgo">Guess</button></div>
+    body.innerHTML = `<div class="qc" dir="rtl">الدولة ${g.i + 1} من ${COUNTRIES.length}</div>
+      <ol class="clues" dir="rtl" style="padding-left:0;padding-right:22px">${c.clues.slice(0, g.clue + 1).map(t => `<li>${t}</li>`).join("")}</ol>
+      <div class="row" dir="rtl"><input id="cin" placeholder="اكتب أول حروف الدولة…" autocomplete="off" dir="auto"><button id="cgo">جاوب</button></div>
+      <div class="sugg" id="csug" dir="rtl"></div>
       <div class="tries">${g.tries.slice(-4).map(t => `<span style="color:${t.by === "host" ? "#8fc0ff" : "#ffb3d6"}">✗ ${t.txt.replace(/</g, "&lt;")}</span>`).join(" ")}</div>
-      ${g.last && g.last.by !== "none" ? `<p class="qw">✓ ${nameOf(g.last.by)} got ${COUNTRIES.find(x => x.k === g.last.k).name}!</p>` : g.last ? `<p class="qw">That one was ${COUNTRIES.find(x => x.k === g.last.k).name}.</p>` : ""}
-      ${g.clue < c.clues.length - 1 ? `<button id="cmore" style="background:#2c244b">Another clue</button>` : `<button id="cskip" style="background:#2c244b">Give up on this one</button>`}`;
+      ${g.last && g.last.by !== "none" ? `<p class="qw">✓ ${nameOf(g.last.by)} عرف ${COUNTRIES.find(x => x.k === g.last.k).ar}!</p>` : g.last ? `<p class="qw">كانت ${COUNTRIES.find(x => x.k === g.last.k).ar}.</p>` : ""}
+      ${g.clue < c.clues.length - 1 ? `<button id="cmore" dir="rtl" style="background:#2c244b">تلميح كمان</button>` : `<button id="cskip" dir="rtl" style="background:#2c244b">استسلم في دي</button>`}`;
     const inp = $("cin"); inp.value = typed; if (focused) inp.focus();
     const go = () => { if (inp.value.trim()){ act({ t: "game", k: "guess", txt: inp.value }); inp.value = ""; } };
     $("cgo").onclick = go; inp.onkeydown = e => { if (e.key === "Enter") go(); };
+    const sug = $("csug"), showSug = () => {
+      sug.innerHTML = suggestCountries(inp.value).map(nm => `<button class="chip">${nm}</button>`).join("");
+      sug.querySelectorAll(".chip").forEach(b => b.onclick = () => { act({ t: "game", k: "guess", txt: b.textContent }); inp.value = ""; sug.innerHTML = ""; });
+    };
+    inp.oninput = showSug; showSug();
     if ($("cmore")) $("cmore").onclick = () => act({ t: "game", k: "clue" });
     if ($("cskip")) $("cskip").onclick = () => act({ t: "game", k: "skip" });
   }
@@ -1137,7 +1162,7 @@ function render(){
     else { g.classList.add("on"); museumView(g); }
   } else g.classList.remove("on");
   if (S.scene !== "museum") delete g.dataset.museum;
-  $("restartBtn").style.display = role === "host" ? "" : "none";
+  $("restartBtn").style.display = role === "host" || solo ? "" : "none";
 
   if (S.scene === "world"){
     const atFinal = S.at === 5, total = S.rockets.host + S.rockets.guest;
