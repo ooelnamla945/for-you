@@ -132,7 +132,7 @@ const fresh = () => ({
   fx: null            // last effect to animate {kind, from, to, n, id}
 });
 let S = fresh();
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search.replace(/[?&]+/g, "&"));   // tolerate typos like "&?solo=1"
 const room = params.get("room");
 const solo = params.has("solo");
 let role = solo ? "host" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
