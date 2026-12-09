@@ -71,6 +71,19 @@
   @keyframes sway{50%{transform:rotate(2deg)}}
   .canvasp img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}.canvasp{position:relative;overflow:hidden;width:200px!important;height:300px!important;padding:0}.canvasp small{position:absolute;bottom:8px;background:#000a;color:#ffe9b0;padding:3px 8px;border-radius:10px}
   #letter{background:radial-gradient(#2a1a45,#0d0818);padding:10px;gap:10px}
+  #lb{background:rgba(8,5,16,.93);z-index:8}#lb img{max-width:94vw;max-height:72vh;border:10px solid #c9a24a;box-shadow:0 0 0 3px #6b4a12,0 10px 40px #000}#lb p{color:#ffe9b0;margin:0}
+  #cube{background:radial-gradient(ellipse at 50% 45%,rgba(255,200,110,.18),rgba(8,6,20,.72) 70%);z-index:8;gap:14px}
+  .glass{position:relative;container-type:inline-size;width:min(86vw,calc((100vh - 120px)*.72));aspect-ratio:3/4;margin-top:22px;
+    background:linear-gradient(135deg,rgba(255,255,255,.20),rgba(255,255,255,.04) 40%,rgba(255,230,170,.08));border:2px solid rgba(255,214,140,.85);
+    box-shadow:inset 0 0 50px rgba(255,205,120,.35),0 0 70px rgba(255,190,90,.45),0 30px 60px #000a;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+    animation:cubein 1.2s cubic-bezier(.2,1.2,.4,1),floaty 4.5s ease-in-out 1.2s infinite}
+  .gtop{position:absolute;left:-2px;right:-2px;top:-24px;height:22px;background:linear-gradient(rgba(255,240,200,.35),rgba(255,255,255,.08));border:2px solid rgba(255,214,140,.85);border-bottom:none;transform:skewX(-35deg);transform-origin:bottom}
+  .glass::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.22) 26%,transparent 33%);pointer-events:none;animation:shine 5s ease-in-out infinite}
+  @keyframes cubein{from{transform:scale(.3) translateY(30vh);opacity:0}}@keyframes floaty{50%{transform:translateY(-10px)}}@keyframes shine{0%,60%{transform:translateX(-60%)}100%{transform:translateX(80%)}}
+  #cube .ltext{position:absolute;inset:6% 7%;overflow-y:auto;scrollbar-width:none;color:#fff3d6;text-shadow:0 0 8px rgba(255,200,110,.9),0 0 2px #a8641a;text-align:center;
+    font-family:"Dancing Script","Segoe Script",cursive,Georgia,serif;font-size:max(15px,5.6cqw);line-height:1.38;-webkit-mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);mask:linear-gradient(transparent,#000 5%,#000 95%,transparent);padding:4% 0}
+  #cube .ltext::-webkit-scrollbar{display:none}#cube .ltext p{margin:0 0 .6em;opacity:1;transform:none;filter:none}#cube .lhead,#cube .lend{font-size:1.2em;font-weight:bold;color:#ffd38a}#cube .lsign{text-align:right;padding-right:4%}
+  #cube .caret{display:inline-block;width:.08em;height:1em;background:#ffe3a3;margin-left:2px;vertical-align:-.12em;animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:0}}
   .lart{position:relative;container-type:inline-size;width:min(100%,calc((100vh - 80px)*2/3));aspect-ratio:2/3;background:url(assets/bg/letter.jpg) center/100% 100%;border-radius:6px;box-shadow:0 10px 40px #000a,0 0 60px #ffcf6a33;animation:lpop .9s cubic-bezier(.2,1.3,.4,1)}
   @keyframes lpop{from{transform:scale(.6) rotate(-3deg);opacity:0}}
   .ltext{position:absolute;left:23%;right:23%;top:27%;bottom:33.5%;overflow-y:auto;scrollbar-width:none;color:#4a2a12;text-align:center;font-family:"Dancing Script","Segoe Script","Brush Script MT",cursive,Georgia,serif;font-size:max(13px,4.4cqw);line-height:1.35;-webkit-mask:linear-gradient(transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(transparent,#000 6%,#000 94%,transparent);padding:4% 1%}
@@ -102,6 +115,8 @@
 <div class="screen" id="lobby"></div>
 
 <!-- quick-hide cover: hold the title for 1.5 s to come back -->
+<div id="lb" class="screen"><img id="lbimg"><p id="lbcap"></p><button id="lbclose">Close</button></div>
+<div id="cube" class="screen"><div class="glass"><div class="gtop"></div><div class="ltext" id="ltext"></div></div><button id="lclose">Close</button></div>
 <div id="cover">
   <header id="coverTitle">Notes</header>
   <div class="note"><b>Groceries</b><span>milk, eggs, bread, tomatoes, rice</span></div>
@@ -179,7 +194,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v9";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v10";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -312,7 +327,12 @@ function reducer(a, by){
         S.scene = "game"; const g = GAMES[CONFIG.doors[S.at]]; S.game = g ? g.init() : {}; return;
       }
       if (S.rockets.host + S.rockets.guest < 100) return false;
-      S.fx = { kind: "unlock", id: S.v }; S.scene = "museum"; return;
+      S.fx = { kind: "unlock", id: S.v }; S.scene = "museum"; S.mu = 0; return;
+    case "mwalk": {            // museum: either player walks the pair to the next / previous stop
+      if (S.scene !== "museum") return false;
+      const n = Math.max(0, Math.min(MSTOPS.length - 1, (S.mu || 0) + (a.d > 0 ? 1 : -1)));
+      if (n === (S.mu || 0)) return false; S.mu = n; return;
+    }
     case "finish": { // a.winner = host|guest
       if (S.scene !== "game") return false;
       const w = a.winner, l = w === "host" ? "guest" : "host";
@@ -1054,7 +1074,7 @@ function frame(t){
   const camT = view.pos - (W / PX) / 2;
   view.cam += (camT - view.cam) * 0.08;
   view.frame = view.walking ? Math.floor(t / 170) % 2 : 0;
-  drawWorld(t);
+  if (S.scene === "museum" && Date.now() > museumHold) drawMuseum(t); else { mv.room = null; drawWorld(t); }
   requestAnimationFrame(frame);
 }
 function drawWorld(t){
@@ -1136,6 +1156,139 @@ function unlockAnim(){
 }
 let shownRockets = null;
 
+/* ================== MUSEUM (walk-through) ================== */
+// A hall of memories: the chat screenshot first, then our moments, then a door into each department
+// (songs, movies, my art) that we walk through and step out of, and last the glass cube with the letter.
+const MROOM = {
+  hall:   { segs: ["mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_door","mu_door","mu_door","mu_door"], feet: 800, wall: [100, 410] },
+  music:  { segs: ["mu_music","mu_music","mu_music"], feet: 830, wall: [80, 430], exit: true },
+  cinema: { segs: ["mu_cinema","mu_cinema","mu_cinema"], feet: 800, wall: [95, 465], exit: true },
+  art:    { segs: ["mu_art","mu_art","mu_art"], feet: 840, wall: [135, 470], exit: true },
+  final:  { segs: ["mu_final"], feet: 985 }
+};
+["mu_gallery","mu_door","mu_music","mu_cinema","mu_art","mu_final"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
+const MX = (seg, px) => seg * SEG.w + (px - SEG.crop);             // room x of a painting x in segment seg
+const TWO = [420, 1116];
+const MEX = [], MSTOPS = [];
+(function buildMuseum(){
+  const chat = MUSEUM.rooms[2].items[0], moments = MUSEUM.rooms[1].items, art = MUSEUM.rooms[0].items;
+  const ex = (room, seg, px, src, cap, poster) => { const e = { room, x: MX(seg, px), src, cap, poster }; MEX.push(e); MSTOPS.push({ room, x: e.x, kind: "item" }); };
+  ex("hall", 0, 768, chat.src, chat.cap, false);
+  moments.forEach((m, i) => ex("hall", 1 + (i >> 1), TWO[i & 1], m.src, m.cap));
+  const door = (seg, label, to) => MSTOPS.push({ room: "hall", x: MX(seg, 768), kind: "door", label, to });
+  const exit = room => MSTOPS.push({ room, x: MX(MROOM[room].segs.length - 1, 1180), kind: "exit" });
+  door(5, "🎵  Our Songs", "music");   MUSEUM.songs.forEach((m, i) => ex("music", i >> 1, TWO[i & 1], m.src, m.t + " · " + m.a, true)); exit("music");
+  door(6, "🎬  Our Movies", "cinema"); MUSEUM.movies.forEach((m, i) => ex("cinema", i >> 1, TWO[i & 1], m.src, m.t, true)); exit("cinema");
+  door(7, "🎨  My Art, for you", "art"); art.forEach((m, i) => ex("art", i >> 1, TWO[i & 1], m.src, m.cap)); exit("art");
+  door(8, "💌  For you", "final");
+  MSTOPS.push({ room: "final", x: MX(0, 768), kind: "cube" });
+})();
+const MIMG = {}; const mimg = src => { if (!MIMG[src]){ const im = new Image(); im.src = src; MIMG[src] = im; } return MIMG[src]; };
+MEX.forEach(e => mimg(e.src));
+const mv = { room: null, pos: 0, cam: 0, fade: 0, fdir: 0, from: null, cubeAt: 0 };
+let mhits = [];
+function roomW(r){ return MROOM[r].segs.length * SEG.w; }
+function drawMuseum(t){
+  const stop = MSTOPS[Math.min(S.mu || 0, MSTOPS.length - 1)], s = PX, vw = W / s;
+  if (!mv.room){ mv.room = stop.room; mv.pos = stop.x - (stop.room === "final" ? 0 : 160); mv.cam = mv.pos - vw / 2; mv.fade = 1; mv.fdir = -1; }
+  // changing rooms: fade to black, swap room, fade back in
+  if (stop.room !== mv.room && mv.fdir === 0) mv.fdir = 1;
+  if (mv.fdir){
+    mv.fade = Math.max(0, Math.min(1, mv.fade + mv.fdir * 0.05));
+    if (mv.fdir > 0 && mv.fade >= 1){
+      const old = mv.room; mv.room = stop.room; mv.fdir = -1;
+      if (stop.room === "hall"){ const d = MSTOPS.find(x => x.kind === "door" && x.to === old); mv.pos = d ? d.x : stop.x; }
+      else mv.pos = stop.room === "final" ? stop.x - 260 : Math.max(120, stop.x - 380);
+      mv.cam = Math.max(0, Math.min(roomW(mv.room) - vw, mv.pos - vw / 2));
+    }
+    if (mv.fdir < 0 && mv.fade <= 0) mv.fdir = 0;
+  }
+  const R = MROOM[mv.room], target = stop.room === mv.room ? stop.x : mv.pos;
+  const d = target - mv.pos, walking = Math.abs(d) > 2 && !(mv.fdir > 0);
+  if (!(mv.fdir > 0)) mv.pos += Math.sign(d) * Math.min(Math.abs(d), 7);
+  const rw = roomW(mv.room), camT = rw <= vw ? (rw - vw) / 2 : Math.max(0, Math.min(rw - vw, mv.pos - vw / 2));
+  mv.cam += (camT - mv.cam) * 0.09;
+  ctx.fillStyle = "#120b20"; ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  R.segs.forEach((n, i) => { const im = BG[n]; if (!im.complete || !im.naturalWidth) return;
+    const x = (i * SEG.w - mv.cam) * s; if (x > W || x + SEG.w * s < 0) return;
+    ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); });
+  const X = rx => (rx - mv.cam) * s, Y = py => py * s;
+  // door plaques in the hall
+  if (mv.room === "hall") MSTOPS.forEach(st => { if (st.kind !== "door") return;
+    const cx = X(st.x); if (cx < -400 * s || cx > W + 400 * s) return;
+    ctx.save(); ctx.font = `bold ${Math.round(34 * s)}px Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#4a2a08"; ctx.fillText(st.label, cx, Y(72)); ctx.fillStyle = "rgba(255,240,190,.35)"; ctx.fillText(st.label, cx - 1, Y(71)); ctx.restore(); });
+  // exit doorway at the end of each department
+  if (R.exit){ const ex = X(MX(R.segs.length - 1, 1180)), top = Y(R.wall[0] + 40), bot = Y(R.feet - 40), w = 150 * s;
+    const gr = ctx.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(1, "#f3b25a");
+    ctx.fillStyle = "#2a1606"; ctx.fillRect(ex - w / 2 - 10 * s, top - 10 * s, w + 20 * s, bot - top + 10 * s);
+    ctx.fillStyle = gr; ctx.globalAlpha = .9; ctx.fillRect(ex - w / 2, top, w, bot - top); ctx.globalAlpha = 1;
+    ctx.font = `bold ${Math.round(30 * s)}px Georgia,serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff3d6"; ctx.fillText("↩ Back to the hall", ex, top - 24 * s); }
+  // framed pieces
+  mhits = [];
+  MEX.forEach(e => { if (e.room !== mv.room) return; const cx = X(e.x); if (cx < -500 * s || cx > W + 500 * s) return;
+    const im = mimg(e.src), [w0, w1] = R.wall, big = e === MEX[0];
+    const maxH = (w1 - w0) * (big ? 1 : 0.92), maxW = big ? 620 : 470;
+    let fw = maxW, fh = maxH; if (im.naturalWidth){ const a = im.naturalWidth / im.naturalHeight; if (maxW / maxH > a) fw = maxH * a; else fh = maxW / a; }
+    const pw = fw * s, ph = fh * s, px = cx - pw / 2, py = Y((w0 + w1) / 2) - ph / 2 - (e.cap ? 14 * s : 0), b = 16 * s;
+    ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.fillRect(px - b + 8 * s, py - b + 12 * s, pw + 2 * b, ph + 2 * b);
+    const gg = ctx.createLinearGradient(px - b, py - b, px + pw + b, py + ph + b); gg.addColorStop(0, "#f7d77a"); gg.addColorStop(.5, "#b9862c"); gg.addColorStop(1, "#f2cf6a");
+    ctx.fillStyle = gg; ctx.fillRect(px - b, py - b, pw + 2 * b, ph + 2 * b);
+    ctx.strokeStyle = "#6b4a12"; ctx.lineWidth = 2 * s; ctx.strokeRect(px - b, py - b, pw + 2 * b, ph + 2 * b); ctx.strokeRect(px - 3 * s, py - 3 * s, pw + 6 * s, ph + 6 * s);
+    if (im.naturalWidth) ctx.drawImage(im, px, py, pw, ph); else { ctx.fillStyle = "#f3ecd9"; ctx.fillRect(px, py, pw, ph); }
+    const gl = ctx.createLinearGradient(px, py, px + pw, py + ph); gl.addColorStop(0, "rgba(255,255,255,.10)"); gl.addColorStop(.4, "rgba(255,255,255,0)"); ctx.fillStyle = gl; ctx.fillRect(px, py, pw, ph);
+    if (e.cap){ ctx.font = `bold ${Math.round(22 * s)}px Georgia,serif`; const tw = Math.min(ctx.measureText(e.cap).width + 30 * s, pw + 80 * s), ty = py + ph + b + 26 * s;
+      ctx.fillStyle = "#c9a24a"; ctx.fillRect(cx - tw / 2, ty - 18 * s, tw, 34 * s); ctx.strokeStyle = "#5a3a0a"; ctx.strokeRect(cx - tw / 2, ty - 18 * s, tw, 34 * s);
+      ctx.fillStyle = "#2a1604"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(e.cap, cx, ty, tw - 16 * s); ctx.textBaseline = "alphabetic"; }
+    mhits.push({ x: px - b, y: py - b, w: pw + 2 * b, h: ph + 2 * b, e }); });
+  // final chamber: the glow of the cube pulses; tapping it opens the letter
+  if (mv.room === "final"){ const cx = X(MX(0, 768)), pul = .25 + .15 * Math.sin(t / 500);
+    const rg = ctx.createRadialGradient(cx, Y(420), 10 * s, cx, Y(420), 260 * s); rg.addColorStop(0, `rgba(255,215,130,${pul + .2})`); rg.addColorStop(1, "rgba(255,215,130,0)");
+    ctx.fillStyle = rg; ctx.fillRect(cx - 300 * s, Y(140), 600 * s, 560 * s);
+    for (let i = 0; i < 8; i++){ const a = t / 1400 + i * .8; ctx.fillStyle = `rgba(255,235,170,${.5 + .4 * Math.sin(a * 3)})`; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 120 * s, Y(420) + Math.sin(a * 1.3) * 90 * s, 3 * s, 0, 7); ctx.fill(); }
+    mhits.push({ x: cx - 130 * s, y: Y(300), w: 260 * s, h: 240 * s, cube: true }); }
+  // the pair
+  const ch = CHAR_PX * s, feet = Y(R.feet), hx = X(mv.pos) - (mv.room === "final" ? 200 : 70) * s, gx = X(mv.pos) + (mv.room === "final" ? 200 : 70) * s, fr = walking ? Math.floor(t / 170) % 2 : 0;
+  shadow(hx, feet, 60 * s); shadow(gx, feet + 8 * s, 55 * s);
+  drawImg(ctx, walking ? (fr ? "o_walk2" : "o_walk1") : "o_idle", hx, feet + (walking && fr ? -4 * s : 0), ch, walking && d < 0);
+  drawImg(ctx, walking ? (fr ? "b_walk1" : "b_walk2") : "b_stand", gx, feet + 8 * s + (walking && !fr ? -4 * s : 0), ch * .96, walking && d < 0);
+  if (mv.fade > 0){ ctx.fillStyle = `rgba(10,6,18,${mv.fade})`; ctx.fillRect(0, 0, W, H); }
+  // arriving at the cube: the letter starts writing by itself
+  if (stop.kind === "cube" && mv.room === "final" && !walking && !mv.fdir){ if (!mv.cubeAt) mv.cubeAt = t; if (t - mv.cubeAt > 900 && !mv.cubeShown){ mv.cubeShown = true; openCube(); } }
+  else { mv.cubeAt = 0; mv.cubeShown = false; }
+}
+function museumBar(){
+  const i = S.mu || 0, cur = MSTOPS[i], nx = MSTOPS[i + 1];
+  const next = !nx ? ["💌 Read it again", () => openCube()]
+    : cur.kind === "door" ? [`Go in ${cur.label.split(" ")[0]}`, () => act({ t: "mwalk", d: 1 })]
+    : cur.kind === "exit" ? ["Step out ↩", () => act({ t: "mwalk", d: 1 })]
+    : ["Walk →", () => act({ t: "mwalk", d: 1 })];
+  bar([["←", () => act({ t: "mwalk", d: -1 }), i === 0], next]);
+}
+cv.addEventListener("click", ev => {
+  if (S.scene !== "museum") return;
+  const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, y = (ev.clientY - r.top) * H / r.height;
+  const h = mhits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h); if (!h) return;
+  if (h.cube) return openCube();
+  $("lbimg").src = h.e.src; $("lbcap").textContent = h.e.cap || ""; $("lb").classList.add("on");
+});
+let cubeTimer = 0;
+function openCube(){
+  const lt = $("ltext"), paras = MUSEUM.letter.concat([MUSEUM.signed]);
+  $("cube").classList.remove("on"); void $("cube").offsetWidth; $("cube").classList.add("on");
+  lt.innerHTML = ""; clearTimeout(cubeTimer);
+  let p = 0, c = 0, el = null; const caret = document.createElement("span"); caret.className = "caret";
+  const step = () => {
+    if (p >= paras.length){ caret.remove(); return; }
+    if (!el){ el = document.createElement("p"); el.dir = "auto"; el.className = p === 0 ? "lhead" : p === paras.length - 2 ? "lend" : p === paras.length - 1 ? "lsign" : ""; lt.appendChild(el); }
+    const txt = [...paras[p]]; c++; el.textContent = txt.slice(0, c).join(""); el.appendChild(caret);
+    lt.scrollTop = lt.scrollHeight;
+    if (c >= txt.length){ p++; c = 0; el = null; cubeTimer = setTimeout(step, 700); } else cubeTimer = setTimeout(step, /[.,!]/.test(txt[c - 1]) ? 260 : 42);
+  };
+  cubeTimer = setTimeout(step, 1300);
+}
+
 /* ================== UI ================== */
 function bar(btns){
   const b = $("bar"); b.innerHTML = "";
@@ -1157,9 +1310,8 @@ function render(){
     const name = CONFIG.doors[S.at], mod = GAMES[name];
     if (mod) mod.view(g); else placeholderGame(g, name);
   } else if (S.scene === "museum"){
-    const wait = museumHold - Date.now();
-    if (wait > 0){ g.classList.remove("on"); setTimeout(render, wait + 20); }
-    else { g.classList.add("on"); museumView(g); }
+    const wait = museumHold - Date.now(); g.classList.remove("on");
+    if (wait > 0) setTimeout(render, wait + 20); else museumBar();
   } else g.classList.remove("on");
   if (S.scene !== "museum") delete g.dataset.museum;
   $("restartBtn").style.display = role === "host" || solo ? "" : "none";
@@ -1171,7 +1323,7 @@ function render(){
     if (atFinal) btns.push([`Unlock with ${total} 🚀`, () => act({ t: "enter" }), total < 100]);
     if (canWalk()) btns.push(["Walk →", () => act({ t: "walk" })]);
     bar(btns);
-  } else bar([]);
+  } else if (S.scene !== "museum") bar([]);
 }
 function placeholderGame(el, name){
   el.innerHTML = `<h2>Door ${S.at + 1}: ${name}</h2><p>This mini-game is being built.<br>Test result:</p>`;
@@ -1217,6 +1369,13 @@ $("inviteBtn").onclick = async () => {
   try{ if (navigator.share){ await navigator.share({ title: "For you 💌", text: "Open this 💌", url }); return; } }catch(e){ if (e.name === "AbortError") return; }
   try{ await navigator.clipboard.writeText(url); toast("Her link is copied. Paste it to her 💌", 2600); }
   catch(e){ prompt("Send her this link:", url); }
+};
+$("lbclose").onclick = () => $("lb").classList.remove("on");
+$("lclose").onclick = () => { clearTimeout(cubeTimer); $("cube").classList.remove("on"); };
+$("ltext").onclick = () => { // tap to show the whole letter at once
+  clearTimeout(cubeTimer); const lt = $("ltext"), paras = MUSEUM.letter.concat([MUSEUM.signed]);
+  lt.innerHTML = paras.map((t, k) => `<p dir="auto" class="${k === 0 ? "lhead" : k === paras.length - 2 ? "lend" : k === paras.length - 1 ? "lsign" : ""}"></p>`).join("");
+  [...lt.children].forEach((p, k) => p.textContent = paras[k]);
 };
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
 $("rsNo").onclick = () => $("restartAsk").classList.remove("on");
