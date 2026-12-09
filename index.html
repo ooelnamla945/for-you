@@ -198,7 +198,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v14";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v15";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -525,7 +525,7 @@ GAMES.Countries = {
       if (!body.dataset.done){
         body.dataset.done = 1;
         body.innerHTML = `<h2 class="qq" dir="rtl">💚 دي الدول اللي بينا</h2>
-          <p style="text-align:center" dir="rtl">من ${CONFIG.hostName === "Omar" ? "عمر" : CONFIG.hostName} في الدوحة لـ${CONFIG.guestName === "Bassant" ? "بسنت" : CONFIG.guestName} في مصر: قطر ← السعودية ← الأردن ← فلسطين ← مصر.<br>الدهبي هي الأماكن اللي رحناها سوا.</p>
+          <p style="text-align:center" dir="rtl">من ${CONFIG.hostName === "Omar" ? "عمر" : CONFIG.hostName} في الدوحة لـ${CONFIG.guestName === "Bassant" ? "بسنت" : CONFIG.guestName} في مصر: قطر ← السعودية ← الأردن ← فلسطين ← مصر.<br>الدهبي هي الدول اللي روحتها أدوّر عليكي… وفي يوم هكسر كل المسافات وآجي أخطفك يا بعد عمري 💛</p>
           <p style="text-align:center" dir="rtl"><b>${tie ? `تعادل، يبقى صاحبة عيد الميلاد تكسب! 🎂` : `${nameOf(w)} عرف دول أكتر!`}</b> +${CONFIG.reward} 🚀</p>
           <button id="cend">Back to the path</button>`;
         $("cend").onclick = () => act({ t: "game", k: "end" });
