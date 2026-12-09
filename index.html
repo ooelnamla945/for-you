@@ -49,9 +49,23 @@
   .stickers span{display:inline-block}.stickers.anim span{animation:pop .4s both}
   @keyframes pop{from{transform:scale(0) rotate(-20deg)}to{transform:scale(1)}}
   .mlist{font-size:14px;line-height:1.9;align-self:center}.mst{font-size:18px}
-  .cngrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;width:100%;max-width:420px;align-self:center;margin-top:6px}
-  .cn{background:#e9e1cf;color:#2a2238;border-bottom-color:#b5a98f;padding:11px 6px;font-size:16px;font-family:Tahoma,Arial,sans-serif}
-  .cn.f{color:#fff;border-bottom-color:#0003}.cn.miss{opacity:.55;text-decoration:line-through}.cn.bad{animation:shake .4s}
+  .cngrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:560px;align-self:center;margin-top:6px;padding:7px;background:#1d1a22;border-radius:10px;box-shadow:inset 0 0 0 2px #000,0 6px 18px #0008}
+  .cn{position:relative;aspect-ratio:1.42;padding:0;overflow:hidden;border-radius:7px;border:none;cursor:pointer;
+    background:linear-gradient(160deg,#f2e3c8,#dcc49c);box-shadow:inset 0 0 0 2px #c9ad80,inset 0 0 0 4px #f6ead3,0 2px 0 #8d7550;color:#2a2238}
+  .cn .hole{position:absolute;top:7%;left:50%;width:10%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:#e7d5b4;box-shadow:inset 0 1px 2px #0004}
+  .cn .mir{position:absolute;top:24%;left:8%;right:8%;font-size:clamp(8px,2.3vw,11px);opacity:.38;transform:rotate(180deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #b89e74;padding-bottom:1px}
+  .cn .wd{position:absolute;left:7%;right:7%;bottom:10%;background:#fffaf0;border-radius:3px;padding:4% 2%;font-weight:700;font-size:clamp(10px,3.1vw,15px);line-height:1.15;box-shadow:inset 0 0 0 1px #d8c6a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cn .wd.long{font-size:clamp(8px,2.4vw,12px);white-space:normal;padding:2% 2%}
+  .cn .km{position:absolute;top:3%;right:5%;font-weight:900;font-size:clamp(11px,3vw,15px)}
+  .cn.ok{box-shadow:inset 0 0 0 3px #2f9e55,inset 0 0 0 5px #f6ead3,0 2px 0 #8d7550}.cn.ok .km{color:#2f9e55}
+  .cn.no{box-shadow:inset 0 0 0 3px #c0392b,inset 0 0 0 5px #f6ead3,0 2px 0 #8d7550}.cn.no .km{color:#c0392b}
+  .cn.up{cursor:default;opacity:1}
+  .cn.up .ph{position:absolute;inset:0;background-size:cover;background-position:center}
+  .cn.up.host .ph{box-shadow:inset 0 0 0 4px #3d7be0;filter:saturate(1.1)}.cn.up.host::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(30,80,200,.55));pointer-events:none}
+  .cn.up.guest .ph{box-shadow:inset 0 0 0 4px #e86aa6;filter:saturate(1.1)}.cn.up.guest::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(220,70,150,.55));pointer-events:none}
+  .cn.up.inno .ph{box-shadow:inset 0 0 0 4px #b9a27a;filter:sepia(.55) saturate(.8)}.cn.up.inno::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(90,70,40,.55));pointer-events:none}
+  .cn .tag{position:absolute;left:0;right:0;bottom:3%;z-index:1;color:#fff;font-weight:700;font-size:clamp(8px,2.4vw,12px);text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+  .cn.flip{animation:cnflip .7s ease-out}@keyframes cnflip{0%{transform:perspective(500px) rotateY(90deg) scale(1.1)}60%{transform:perspective(500px) rotateY(-12deg) scale(1.05)}100%{transform:none}}
   @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
   .clue{font-size:26px;font-weight:bold;text-align:center;margin-top:6px}
   .boxes{font:bold 24px "Courier New",monospace;letter-spacing:.6em;text-align:center;padding:10px 4px 10px 14px;text-transform:uppercase}
@@ -198,7 +212,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v15";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v16";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -681,7 +695,9 @@ GAMES.Codenames = {
   init(){
     const idx = shuffle(CN.words.map((_, i) => i)), key = [];
     idx.forEach((i, k) => key[i] = ["host-ok", "host-no", "guest-ok", "guest-no"][Math.floor(k / 5)]);
-    return { order: shuffle(CN.words.map((_, i) => i)), key, found: CN.words.map(() => false), miss: [], giver: "host", clue: null, left: { host: CN.clues, guest: CN.clues }, picks: 0, done: false, winner: null };
+    const ag = shuffle([1,2,3,4,5,6,7,8,9,10]), inn = shuffle([1,2,3,4,5,6,7,8,9,10]), img = [];
+    key.forEach((k, i) => img[i] = k.endsWith("-ok") ? "agent" + ag.pop() : "inno" + inn.pop());
+    return { order: shuffle(CN.words.map((_, i) => i)), key, img, found: CN.words.map(() => false), miss: [], giver: "host", clue: null, left: { host: CN.clues, guest: CN.clues }, picks: 0, done: false, winner: null };
   },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
@@ -698,7 +714,11 @@ GAMES.Codenames = {
       g.clue = { w, n }; g.left[by]--; return;
     }
     if (a.k === "pick"){
-      if (by === g.giver || !g.clue || g.found[a.i]) return false;
+      if (by === g.giver || !g.clue || g.found[a.i] || g.miss.includes(a.i)) return false;
+      if (g.key[a.i] === by + "-ok"){   // the guesser hit one of their OWN agents: it's revealed for them, turn ends
+        g.found[a.i] = true; g.flash = { i: a.i, ok: false, v: S.v };
+        if (cnt(by) === 5){ g.done = true; g.winner = by; return; }
+        endTurn(); return; }
       if (g.key[a.i] === g.giver + "-ok"){ g.found[a.i] = true; g.picks++; g.flash = { i: a.i, ok: true, v: S.v };
         if (cnt(g.giver) === 5 || g.picks >= g.clue.n + 1) endTurn(); }
       else { g.flash = { i: a.i, ok: false, v: S.v }; g.miss.push(a.i); endTurn(); }
@@ -724,10 +744,16 @@ GAMES.Codenames = {
     else head = `<div class="clue" dir="auto" style="${g.clue.w.length > 18 ? "font-size:19px" : ""}">“${g.clue.w.replace(/</g, "&lt;")}” · ${g.clue.n}</div>
       <p class="qw">${giving ? `${nameOf(other())} is guessing… (${g.picks} found)` : `Tap ${nameOf(g.giver)}'s cards. Up to ${g.clue.n + 1} picks, ${g.picks} found.`}</p>
       ${!giving && g.picks >= 1 ? `<button id="cnstop" style="background:#2c244b">Stop guessing</button>` : ""}`;
+    // cards like the board game: a word card until it's guessed, then it flips to an agent (owner's color) or an innocent
+    const fresh = GAMES.Codenames._fv !== S.v; GAMES.Codenames._fv = S.v;
     el.innerHTML = `${sc}${head}<div class="cngrid">${g.order.map(i => {
-      const f = g.found[i], k = g.key[i], myOk = k === mine + "-ok", myNo = k === mine + "-no", owner = k.split("-")[0];
-      const fl = g.flash && g.flash.i === i && g.flash.v >= S.v - 1, missed = g.miss.includes(i);
-      return `<button data-i="${i}" dir="rtl" class="cn${f ? " f" : ""}${fl && !g.flash.ok ? " bad" : ""}${missed ? " miss" : ""}" style="${f ? `background:${col(owner)};` : ""}${myOk && !f ? `box-shadow:inset 0 0 0 3px #2f9e55;` : myNo ? `box-shadow:inset 0 0 0 3px #c0392b;` : ""}">${myOk ? "✓ " : myNo ? "✗ " : ""}${CN.words[i]}</button>`;
+      const f = g.found[i], k = g.key[i], owner = k.split("-")[0], missed = g.miss.includes(i), up = f || missed;
+      const mark = !up && k === mine + "-ok" ? "ok" : !up && k === mine + "-no" ? "no" : "";
+      const flip = up && fresh && g.flash && g.flash.i === i && g.flash.v >= S.v - 1;
+      const w = CN.words[i].replace(/</g, "&lt;");
+      return `<button data-i="${i}" class="cn ${up ? "up " + (f ? owner : "inno") : ""} ${mark}${flip ? " flip" : ""}" ${up ? "disabled" : ""}>
+        ${up ? `<span class="ph" style="background-image:url(assets/cn/${g.img ? g.img[i] : "inno1"}.jpg)"></span><span class="tag" dir="rtl">${f ? (owner === "host" ? "🕵️‍♂️ " : "🕵️‍♀️ ") : "😇 "}${w}</span>`
+             : `<span class="hole"></span><span class="mir" dir="rtl">${w}</span><span class="wd${CN.words[i].length > 9 ? " long" : ""}" dir="rtl">${w}</span>${mark ? `<span class="km">${mark === "ok" ? "✓" : "✗"}</span>` : ""}`}</button>`;
     }).join("")}</div>`;
     el.querySelectorAll(".cn").forEach(b => b.onclick = () => { if (!giving && g.clue) act({ t: "game", k: "pick", i: +b.dataset.i }); });
     if ($("cngo")){ const go = () => act({ t: "game", k: "clue", w: $("cnw").value, n: +$("cnn").value }); $("cngo").onclick = go; $("cnw").onkeydown = e => { if (e.key === "Enter") go(); }; }
