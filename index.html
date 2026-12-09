@@ -143,6 +143,9 @@ const nameOf = r => r === "host" ? CONFIG.hostName : CONFIG.guestName;
 /* ================== NET ================== */
 const $ = id => document.getElementById(id);
 function status(t){ $("status").textContent = t; }
+// show any script error on screen (helps when testing on real phones)
+window.addEventListener("error", e => { try{ toast("⚠️ " + e.message, 6000); }catch(_){} });
+window.addEventListener("unhandledrejection", e => { try{ toast("⚠️ " + (e.reason && e.reason.message || e.reason), 6000); }catch(_){} });
 function toast(t, ms=1800){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display="none",ms); }
 
 function send(msg){ if (conn && conn.open) conn.send(msg); }
@@ -174,7 +177,8 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const tag = () => " · room " + roomCode();
+const BUILD = "v7";   // shown on screen so we can tell which version a phone is running
+const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
@@ -192,7 +196,7 @@ async function startHost(){
     peer.on("disconnected", () => { if (!conn) status("offline… reconnecting" + tag()); });
     peer.on("connection", c => {
       c.on("open", () => { if (conn && conn !== c) try{ conn.close(); }catch(e){}
-        conn = c; $("inviteBtn").style.display = "none"; status("💞 connected"); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
+        conn = c; $("inviteBtn").style.display = "none"; status("💞 connected · " + BUILD); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
       c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
       c.on("close", () => { if (conn === c){ conn = null; status("she left… waiting" + tag()); if (!peer.disconnected) $("inviteBtn").style.display = "block"; } });
       c.on("error", e => console.warn("conn", e));
@@ -223,7 +227,7 @@ async function startGuest(){
     const c = conn = peer.connect(roomId(), { reliable: true });
     // if the link never opens (blocked network path), give up on it and try again
     timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 15000);
-    c.on("open", () => { clearTimeout(timer); tries = 0; status("💞 connected"); });
+    c.on("open", () => { clearTimeout(timer); tries = 0; status("💞 connected · " + BUILD); });
     c.on("data", m => { if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); } });
     c.on("close", () => { if (conn === c){ status("reconnecting…"); clearTimeout(timer); timer = setTimeout(connect, 2000); } });
     c.on("error", e => console.warn("conn", e));
