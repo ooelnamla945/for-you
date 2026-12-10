@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v20";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v21";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -397,8 +397,11 @@ function reducer(a, by){
     case "finish": { // a.winner = host|guest
       if (S.scene !== "game") return false;
       const w = a.winner, l = w === "host" ? "guest" : "host";
-      const n = Math.min(CONFIG.reward, S.rockets[l]);
-      S.rockets[w] += n; S.rockets[l] -= n;
+      let n = Math.min(CONFIG.reward, S.rockets[l]);
+      if (a.split){   // the maze: she took all his rockets, then after the kiss they split them in half
+        const total = S.rockets.host + S.rockets.guest, half = Math.floor(total / 2);
+        n = 0; S.rockets = { host: half, guest: total - half };
+      } else { S.rockets[w] += n; S.rockets[l] -= n; }
       S.results[S.at] = w; S.scene = "world"; S.game = null;
       S.fx = { kind: "rockets", from: l, to: w, n, id: S.v };
       return;
@@ -880,7 +883,7 @@ GAMES.Maze = {
       return;
     }
     if (a.k === "close"){ g.ask = null; return; }
-    if (a.k === "end"){ if (!g.reached) return false; return reducer({ t: "finish", winner: "guest" }); }
+    if (a.k === "end"){ if (!g.reached) return false; return reducer({ t: "finish", winner: "guest", split: true }); }
     return false;
   },
   view(el){
@@ -888,7 +891,7 @@ GAMES.Maze = {
     if (!$("mzcv")) el.innerHTML = `<div class="qc" style="font-size:16px;opacity:1">🐾 Find the one way to the villain in the center!</div><canvas id="mzcv"></canvas><div id="mzui"></div>`;
     const ui = $("mzui");
     if (g.reached){ if (!ui.dataset.cut){ ui.dataset.cut = 1; ui.innerHTML = ""; mazeCutscene($("mzcv"), g, () => {
-        ui.innerHTML = `<p class="qw">💋 ${CONFIG.hostName} gets his rockets back. You leave the maze together.</p><button id="mzend">Leave the maze together</button>`;
+        ui.innerHTML = `<p class="qw">💋 You split the rockets in half and leave the maze together.</p><button id="mzend">Leave the maze together</button>`;
         $("mzend").onclick = () => act({ t: "game", k: "end" }); }); }
       return; }
     drawMaze($("mzcv"), g);
@@ -1012,11 +1015,13 @@ function mazeCutscene(cv, g, done){
         x.fillText("💋", ox - CH * 0.075, ground - CH * 0.85 * 0.57); x.restore();
         x.font = `${c * 0.7}px serif`; x.textAlign = "center"; for (let i = 0; i < 3; i++) x.fillText("💕", ox + CH * (0.1 + i * 0.07), ground - CH * (0.75 + 0.12 * i) - (t - 7.7) * c * 0.8); }
     } else if (t < 9.8){                            // he blushes, rockets come back
-      drawImg(x, "o_shy", ox, ground, CH * 0.8); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "…and back again 💛";
+      drawImg(x, "o_shy", ox, ground, CH * 0.8); drawImg(x, "b_stand", W * 0.3, ground, CH); caption = "…and we split them in half 💛";
     } else { drawImg(x, "o_idle", ox, ground, CH); drawImg(x, "b_stand", W * 0.42, ground, CH * 0.97); }
     // rocket counters
     if (t < 2.7 || t >= 5.1){
-      const hr = t < 5.1 ? hostR : t < 8.6 ? 0 : hostR, gr = S.rockets.guest + (hostR - hr);
+      // she takes all his rockets, and after the kiss they split everything in half
+      const total = S.rockets.host + S.rockets.guest, half = Math.floor(total / 2), e = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+      const hr = t < 8.6 ? Math.round(hostR * (1 - e(5.1, 5.9))) : Math.round(half * e(8.6, 9.4)), gr = total - hr;
       x.fillStyle = "rgba(15,10,28,.78)"; x.fillRect(0, 0, W, caption ? c * 3.2 : c * 1.9);
       x.font = `bold ${Math.max(12, c * 0.8)}px "Courier New",monospace`; x.textAlign = "center";
       x.fillStyle = "#ffb3d6"; x.fillText(`🚀 ${gr}`, W * 0.28, c * 1.2);
@@ -1406,7 +1411,7 @@ function render(){
     if (S.fx.kind === "unlock"){ unlockAnim(); }
     if (S.fx.kind === "restart"){ museumHold = 0; view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2; toast("Fresh start ✨"); }
     if (S.fx.kind === "jump"){ museumHold = 0; mv.room = null; view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2; }
-    if (S.fx.kind === "rockets"){ launchRockets(S.fx.from, S.fx.to, S.fx.n); toast(`${nameOf(S.fx.to)} wins +${S.fx.n} 🚀`); }
+    if (S.fx.kind === "rockets"){ if (S.fx.n){ launchRockets(S.fx.from, S.fx.to, S.fx.n); toast(`${nameOf(S.fx.to)} wins +${S.fx.n} 🚀`); } else toast(`💛 ${S.rockets.host} / ${S.rockets.guest} 🚀`, 2500); }
   }
   $("lobby").classList.toggle("on", !role);
   if (!role) return lobby();
