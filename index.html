@@ -19,7 +19,6 @@
   .screen.on{display:flex}
   input{font:18px "Courier New",monospace;padding:10px;width:100%;max-width:320px;border-radius:6px;border:0}
   #status{position:fixed;top:6px;left:8px;font-size:12px;opacity:.8;z-index:6}
-  #inviteBtn{white-space:nowrap;position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:6;display:none;padding:10px 18px;font-size:16px;background:#e86aa6;border-bottom-color:#a63d72;box-shadow:0 0 0 3px #fff3,0 6px 18px #0008;animation:pulse 1.6s ease-in-out infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 8px #e86aa600,0 6px 18px #0008}}
   #skipBtn{position:fixed;top:4px;right:98px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a;display:none}
   #skipMenu .ask button{display:block;width:100%;margin:5px 0;padding:9px}
@@ -121,7 +120,6 @@
 </div>
 <div id="status"></div>
 <button id="hideBtn" title="hide">✕</button>
-<button id="inviteBtn">📨 Invite Bassant</button>
 <button id="skipBtn" title="skip (test)">⏭</button>
 <button id="restartBtn" title="start over">↺</button>
 <div id="skipMenu" class="screen" style="background:rgba(10,6,20,.88);z-index:7"><div class="ask" style="max-height:88vh;overflow:auto"><h3>⏭ Skip to…</h3><div id="skipList"></div><button id="skipNo" style="background:#2c244b">Cancel</button></div></div>
@@ -212,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v18";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v19";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -224,55 +222,90 @@ async function startHost(){
     sw(); render(); setInterval(botTick, 700); return;
   }
   render();
+  let lastSeen = 0, opening = false;
   const open = async () => {
+    if (opening) return; opening = true;
+    try{ if (peer) peer.destroy(); }catch(e){}
     status("opening the room…");
-    peer = await newPeer(roomId());
-    peer.on("open", () => { status("waiting for " + CONFIG.guestName + "…" + tag()); if (!conn) $("inviteBtn").style.display = "block"; });
-    peer.on("disconnected", () => { if (!conn) status("offline… reconnecting" + tag()); });
-    peer.on("connection", c => {
-      c.on("open", () => { if (conn && conn !== c) try{ conn.close(); }catch(e){}
-        conn = c; $("inviteBtn").style.display = "none"; status("💞 connected · " + BUILD); send({ type: "state", S }); toast(CONFIG.guestName + " is here!"); });
-      c.on("data", m => { if (m.type === "act") apply(m.a, "guest"); });
-      c.on("close", () => { if (conn === c){ conn = null; status("she left… waiting" + tag()); if (!peer.disconnected) $("inviteBtn").style.display = "block"; } });
+    const p = peer = await newPeer(roomId()); opening = false;
+    p.on("open", () => { if (!conn) status("waiting for " + CONFIG.guestName + "…" + tag()); });
+    p.on("connection", c => {
+      c.on("open", () => {
+        const old = conn; conn = c; lastSeen = Date.now();
+        if (old && old !== c) try{ old.close(); }catch(e){}
+        status("💞 connected · " + BUILD); send({ type: "state", S });
+        if (!old) toast(CONFIG.guestName + " is here!");
+      });
+      c.on("data", m => { if (conn === c) lastSeen = Date.now(); if (m.type === "act") apply(m.a, "guest"); });
+      c.on("close", () => { if (conn === c){ conn = null; status(CONFIG.guestName + " stepped away… waiting" + tag()); } });
       c.on("error", e => console.warn("conn", e));
     });
-    peer.on("error", e => {
+    p.on("error", e => {
+      if (p !== peer) return;
       // after a reload the old room id can stay taken on the server for a short while: retry
-      if (e.type === "unavailable-id"){ status("re-opening the room…"); peer.destroy(); setTimeout(open, 4000); return; }
-      if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)){ status("network hiccup… retrying"); peer.destroy(); setTimeout(open, 3000); return; }
-      status("network: " + e.type);
+      if (e.type === "unavailable-id"){ status("re-opening the room…"); setTimeout(open, 4000); return; }
+      if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)){ status("network hiccup… retrying"); setTimeout(open, 3000); return; }
+      console.warn("peer", e.type);
     });
-    peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+    p.on("disconnected", () => { if (p === peer && !p.destroyed) try{ p.reconnect(); }catch(e){} });
   };
   open();
+  // heartbeat: keeps the link alive and notices a link that died silently (phone asleep)
+  setInterval(() => {
+    if (conn && conn.open) send({ type: "ping" });
+    if (conn && Date.now() - lastSeen > 12000){ const c = conn; conn = null; try{ c.close(); }catch(e){} status(CONFIG.guestName + " stepped away… waiting" + tag()); }
+    if (peer && !peer.destroyed && peer.disconnected) try{ peer.reconnect(); }catch(e){}
+  }, 3000);
   // phones freeze background tabs and drop the link to the server: come back online when the game is shown again
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !peer) return;
-    if (peer.destroyed) open(); else if (peer.disconnected) peer.reconnect();
+    if (document.hidden) return;
+    if (!peer || peer.destroyed) open(); else if (peer.disconnected) try{ peer.reconnect(); }catch(e){}
+    if (conn && conn.open) send({ type: "state", S });
   });
 }
 async function startGuest(){
   render();
-  peer = await newPeer();
-  let tries = 0, timer = 0;
-  const connect = () => {
-    clearTimeout(timer); tries++;
-    status((tries > 1 ? "connecting… (try " + tries + ")" : "connecting…") + tag());
-    if (conn) try{ conn.close(); }catch(e){}
+  let tries = 0, timer = 0, last = 0, making = false;
+  const schedule = ms => { clearTimeout(timer); timer = setTimeout(connect, ms); };
+  const alive = () => conn && conn.open && Date.now() - last < 9000;
+  async function fresh(){           // a brand-new peer: the most reliable way back after the phone slept
+    if (making) return; making = true; clearTimeout(timer);
+    try{ if (peer) peer.destroy(); }catch(e){}
+    const p = peer = await newPeer(); making = false;
+    p.on("open", () => { if (p === peer) schedule(0); });
+    p.on("disconnected", () => { if (p === peer && !p.destroyed) try{ p.reconnect(); }catch(e){} });
+    p.on("error", e => {
+      if (p !== peer) return;
+      if (e.type === "peer-unavailable"){ status(CONFIG.hostName + " isn't online yet… retrying" + tag()); schedule(3000); return; }
+      status("network hiccup… retrying" + tag()); setTimeout(() => { if (p === peer && !alive()) fresh(); }, 3000);
+    });
+  }
+  function connect(){
+    clearTimeout(timer);
+    if (!peer || peer.destroyed) return fresh();
+    if (peer.disconnected){ try{ peer.reconnect(); }catch(e){} schedule(2500); return; }
+    if (alive()) return;
+    tries++; status((tries > 1 ? "connecting… (try " + tries + ")" : "connecting…") + tag());
+    const old = conn; conn = null; if (old) try{ old.close(); }catch(e){}
+    if (tries > 3){ tries = 0; return fresh(); }  // keeps failing: start over with a new peer
     const c = conn = peer.connect(roomId(), { reliable: true });
-    // if the link never opens (blocked network path), give up on it and try again
-    timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 15000);
-    c.on("open", () => { clearTimeout(timer); tries = 0; status("💞 connected · " + BUILD); });
-    c.on("data", m => { if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); } });
-    c.on("close", () => { if (conn === c){ status("reconnecting…"); clearTimeout(timer); timer = setTimeout(connect, 2000); } });
+    timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 12000);
+    c.on("open", () => { if (conn !== c) return; clearTimeout(timer); tries = 0; last = Date.now(); status("💞 connected · " + BUILD); });
+    c.on("data", m => {
+      if (conn !== c) return; last = Date.now();
+      if (m.type === "ping"){ try{ c.send({ type: "pong" }); }catch(e){} return; }
+      if (m.type === "state"){ const old = S; S = m.S; onRemoteState(old); }
+    });
+    c.on("close", () => { if (conn === c){ conn = null; status("reconnecting…" + tag()); schedule(1500); } });
     c.on("error", e => console.warn("conn", e));
-  };
-  peer.on("open", connect);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && peer.disconnected && !peer.destroyed) peer.reconnect(); });
-  peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
-  peer.on("error", e => {
-    if (e.type === "peer-unavailable"){ status(CONFIG.hostName + " isn't online yet… retrying" + tag()); clearTimeout(timer); timer = setTimeout(connect, 3000); return; }
-    status("network: " + e.type);
+  }
+  fresh();
+  // watchdog: if nothing arrived for a while, the link is dead even if it says "open"
+  setInterval(() => { if (!making && !alive() && conn && conn.open){ conn = null; connect(); } }, 3000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (!peer || peer.destroyed) return fresh();
+    if (!alive()){ const c = conn; conn = null; if (c) try{ c.close(); }catch(e){} tries = 0; connect(); }
   });
 }
 function onRemoteState(old){ render(); }
@@ -1428,32 +1461,6 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click();
 
 /* ================== BOOT ================== */
 resize();
-$("inviteBtn").textContent = "📨 Invite " + CONFIG.guestName;
-$("inviteBtn").onclick = async () => {
-  // her link always points at the room that is open right now
-  const url = location.origin + location.pathname + "?room=" + roomCode();
-  try{ if (navigator.share){ await navigator.share({ title: "For you 💌", text: "Open this 💌", url }); return; } }catch(e){ if (e.name === "AbortError") return; }
-  try{ await navigator.clipboard.writeText(url); toast("Her link is copied. Paste it to her 💌", 2600); }
-  catch(e){ prompt("Send her this link:", url); }
-};
-$("lbclose").onclick = () => $("lb").classList.remove("on");
-$("lclose").onclick = () => { clearTimeout(cubeTimer); $("cube").classList.remove("on"); };
-$("ltext").onclick = () => { // tap to show the whole letter at once
-  clearTimeout(cubeTimer); const lt = $("ltext"), paras = MUSEUM.letter.concat([MUSEUM.signed]);
-  lt.innerHTML = paras.map((t, k) => `<p dir="auto" class="${k === 0 ? "lhead" : k === paras.length - 2 ? "lend" : k === paras.length - 1 ? "lsign" : ""}"></p>`).join("");
-  [...lt.children].forEach((p, k) => p.textContent = paras[k]);
-};
-if (solo){
-  $("skipBtn").style.display = "block";
-  const items = CONFIG.doors.map((n, i) => [`Door ${i + 1} · ${n}`, { play: 1, at: i }])
-    .concat([["Golden door (100 🚀)", { at: 5 }], ["Museum · start", { mu: 0 }],
-      ["Museum · Songs", { mu: MSTOPS.findIndex(x => x.to === "music") }], ["Museum · Movies", { mu: MSTOPS.findIndex(x => x.to === "cinema") }],
-      ["Museum · My Art", { mu: MSTOPS.findIndex(x => x.to === "art") }], ["Museum · Glass cube 💌", { mu: MSTOPS.length - 2 }]]);
-  $("skipList").innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join("");
-  $("skipList").querySelectorAll("button").forEach(b => b.onclick = () => { $("skipMenu").classList.remove("on"); mv.room = null; museumHold = 0; act({ t: "jump", ...items[+b.dataset.i][1] }); });
-  $("skipBtn").onclick = () => $("skipMenu").classList.add("on");
-  $("skipNo").onclick = () => $("skipMenu").classList.remove("on");
-}
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
 $("rsNo").onclick = () => $("restartAsk").classList.remove("on");
 $("rsYes").onclick = () => { $("restartAsk").classList.remove("on"); act({ t: "restart" }); };
