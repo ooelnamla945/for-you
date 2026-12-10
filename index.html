@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v29";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v30";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1172,8 +1172,8 @@ function resize(){
 addEventListener("resize", resize);
 const GAP = 400, STR = SEG.w + GAP;   // AI-painted wall strip between two paintings (assets/fill/*.png, 400 px plus feathered overlap on each side)
 const FILL = {}; ["hall_hall","hall_final","gal_gal","gal_door","door_door","mus","cin","art"].forEach(n => { const im = new Image(); im.src = "assets/fill/" + n + ".png"; FILL[n] = im; });
-const FILLOV = { gal_gal: 624, gal_door: 624, door_door: 624, mus: 624, cin: 624, art: 624 };   // Omar's own painted joins span from 624 px before the gap
-function drawFill(n, segX, s){ const im = FILL[n]; if (!im || !im.complete || !im.naturalWidth) return; const ov = FILLOV[n] || (im.naturalWidth - GAP) / 2; ctx.drawImage(im, Math.floor(segX + (SEG.w - ov) * s), 0, Math.ceil(im.naturalWidth * s) + 1, H); }
+const FILLOV = { gal_gal: 66, gal_door: 56, door_door: 66, mus: 86, cin: 86, art: 96 };   // Omar's own painted joins span from 624 px before the gap
+function drawFill(n, segX, s){ const im = FILL[n]; if (!im || !im.complete || !im.naturalWidth) return; const fw = im.naturalWidth * SEG.h / im.naturalHeight, ov = FILLOV[n] || (fw - GAP) / 2; ctx.drawImage(im, Math.floor(segX + (SEG.w - ov) * s), 0, Math.ceil(fw * s) + 1, H); }
 const doorX = i => i * STR + (SEG.doorCx - SEG.crop);   // door centers in world px
 const CHAR_PX = 285;                                         // character height in painting px
 function L(){
@@ -1199,7 +1199,7 @@ function drawWorld(t){
   for (let i = Math.max(0, first); i <= Math.min(5, last); i++){
     const im = BG[i === 5 ? "hall_final" : "hall"]; if (!im.complete || !im.naturalWidth) continue;
     const x = (i * STR - view.cam) * s;
-    ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H);
+    { const k = im.naturalHeight / SEG.h; ctx.drawImage(im, SEG.crop * k, 0, SEG.w * k, SEG.h * k, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); }
     if (i > 0) drawFill(i === 5 ? "hall_final" : "hall_hall", x - STR * s, s);
     drawDoorState(i, x, s, t);
   }
@@ -1328,7 +1328,7 @@ function drawMuseum(t){
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   R.segs.forEach((n, i) => { const im = BG[n]; if (!im.complete || !im.naturalWidth) return;
     const x = (i * STR - mv.cam) * s; if (x > W || x + STR * s < 0) return;
-    ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); });
+    { const k = im.naturalHeight / SEG.h; ctx.drawImage(im, SEG.crop * k, 0, SEG.w * k, SEG.h * k, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); } });
   R.segs.forEach((n, i) => { if (i === 0) return; const x = ((i - 1) * STR - mv.cam) * s; if (x > W || x + 2 * STR * s < 0) return; drawFill(JOIN[R.segs[i - 1] + "|" + n], x, s); });
   const X = rx => (rx - mv.cam) * s, Y = py => py * s;
   // door plaques in the hall
