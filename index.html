@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v31";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v32";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1287,6 +1287,8 @@ const MX = (seg, px) => seg * STR + (px - SEG.crop);
 const exitX = r => MROOM[r].segs.length === 4 ? MX(3, 430) : MX(MROOM[r].segs.length - 1, 1180);
 ["cinema", "art"].forEach(r => MROOM[r].end = MX(3, 760));             // room x of a painting x in segment seg
 const TWO = [420, 1116];
+// handwritten lines on the music-room wall between covers (after the 2nd and the 4th song)
+const SONG_NOTES = { 1: "You are my favorite melody. The voice of heaven's angels.", 3: "Even the sweetest song I ever heard was you just talking. I wanna hear your voice for the rest of my life." };
 const MEX = [], MSTOPS = [];
 (function buildMuseum(){
   const chat = MUSEUM.rooms[2].items[0], moments = MUSEUM.rooms[1].items, art = MUSEUM.rooms[0].items;
@@ -1295,7 +1297,8 @@ const MEX = [], MSTOPS = [];
   moments.forEach((m, i) => ex("hall", 1 + (i >> 1), TWO[i & 1], m.src, m.cap));
   const door = (seg, label, to) => MSTOPS.push({ room: "hall", x: MX(seg, 768), kind: "door", label, to });
   const exit = room => MSTOPS.push({ room, x: exitX(room), kind: "exit" });
-  door(5, "🎵  Our Songs", "music");   MUSEUM.songs.forEach((m, i) => ex("music", i >> 1, TWO[i & 1], m.src, m.t + " · " + m.a, true)); exit("music");
+  door(5, "🎵  Our Songs", "music");   MUSEUM.songs.forEach((m, i) => { ex("music", i >> 1, TWO[i & 1], m.src, m.t + " · " + m.a, true);
+    if (SONG_NOTES[i]) MSTOPS.push({ room: "music", x: MX(i >> 1, 1480) + GAP / 2, kind: "note", text: SONG_NOTES[i] }); }); exit("music");
   door(6, "🎬  Our Movies", "cinema"); MUSEUM.movies.forEach((m, i) => ex("cinema", i >> 1, TWO[i & 1], m.src, m.t, true)); exit("cinema");
   door(7, "🎨  My Art, for you", "art"); art.forEach((m, i) => ex("art", i >> 1, TWO[i & 1], m.src, m.cap)); exit("art");
   door(8, "💌  For you", "final");
@@ -1334,6 +1337,17 @@ function drawMuseum(t){
     { const k = im.naturalHeight / SEG.h; ctx.drawImage(im, SEG.crop * k, 0, SEG.w * k, SEG.h * k, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); } });
   R.segs.forEach((n, i) => { if (i === 0) return; const x = ((i - 1) * STR - mv.cam) * s; if (x > W || x + 2 * STR * s < 0) return; drawFill(JOIN[R.segs[i - 1] + "|" + n], x, s); });
   const X = rx => (rx - mv.cam) * s, Y = py => py * s;
+  // handwritten notes on the wall (music room)
+  MSTOPS.forEach((st, k) => { if (st.kind !== "note" || st.room !== mv.room) return;
+    const cx = X(st.x); if (cx < -300 * s || cx > W + 300 * s) return;
+    const here = MSTOPS[S.mu || 0] === st, fs = Math.round(40 * s), maxW = 340 * s;
+    ctx.save(); ctx.font = `700 ${fs}px "Dancing Script","Segoe Script",cursive,Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const words = st.text.split(" "), lines = []; let ln = "";
+    words.forEach(w => { const tr = ln ? ln + " " + w : w; if (ctx.measureText(tr).width > maxW && ln){ lines.push(ln); ln = w; } else ln = tr; }); lines.push(ln);
+    const lh = fs * 1.25, y0 = Y(250) - (lines.length - 1) * lh / 2;
+    ctx.shadowColor = `rgba(255,205,120,${here ? .95 : .6})`; ctx.shadowBlur = (here ? 22 + 6 * Math.sin(t / 400) : 12) * s;
+    ctx.fillStyle = "#ffe7b0"; lines.forEach((l, j) => ctx.fillText(l, cx, y0 + j * lh));
+    ctx.shadowBlur = 0; ctx.restore(); });
   // door plaques in the hall
   if (mv.room === "hall") MSTOPS.forEach(st => { if (st.kind !== "door") return;
     const cx = X(st.x); if (cx < -400 * s || cx > W + 400 * s) return;
