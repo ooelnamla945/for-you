@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v30";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v31";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1277,12 +1277,15 @@ let shownRockets = null;
 const MROOM = {
   hall:   { segs: ["mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_door","mu_door","mu_door","mu_door"], feet: 800, wall: [100, 410] },
   music:  { segs: ["mu_music","mu_music","mu_music"], feet: 830, wall: [80, 430], exit: true },
-  cinema: { segs: ["mu_cinema","mu_cinema","mu_cinema"], feet: 800, wall: [95, 465], exit: true },
-  art:    { segs: ["mu_art","mu_art","mu_art"], feet: 840, wall: [135, 470], exit: true },
+  cinema: { segs: ["mu_cinema","mu_cinema","mu_cinema","mu_cinema"], feet: 800, wall: [95, 465], exit: true },
+  art:    { segs: ["mu_art","mu_art","mu_art","mu_art"], feet: 840, wall: [135, 470], exit: true },
   final:  { segs: ["mu_final"], feet: 985 }
 };
 ["mu_gallery","mu_door","mu_music","mu_cinema","mu_art","mu_final"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
-const MX = (seg, px) => seg * STR + (px - SEG.crop);             // room x of a painting x in segment seg
+const MX = (seg, px) => seg * STR + (px - SEG.crop);
+// rooms with a 4th wall piece: the exit stands just past the last frame and the room ends a little after it
+const exitX = r => MROOM[r].segs.length === 4 ? MX(3, 430) : MX(MROOM[r].segs.length - 1, 1180);
+["cinema", "art"].forEach(r => MROOM[r].end = MX(3, 760));             // room x of a painting x in segment seg
 const TWO = [420, 1116];
 const MEX = [], MSTOPS = [];
 (function buildMuseum(){
@@ -1291,7 +1294,7 @@ const MEX = [], MSTOPS = [];
   ex("hall", 0, 768, chat.src, chat.cap, false);
   moments.forEach((m, i) => ex("hall", 1 + (i >> 1), TWO[i & 1], m.src, m.cap));
   const door = (seg, label, to) => MSTOPS.push({ room: "hall", x: MX(seg, 768), kind: "door", label, to });
-  const exit = room => MSTOPS.push({ room, x: MX(MROOM[room].segs.length - 1, 1180), kind: "exit" });
+  const exit = room => MSTOPS.push({ room, x: exitX(room), kind: "exit" });
   door(5, "🎵  Our Songs", "music");   MUSEUM.songs.forEach((m, i) => ex("music", i >> 1, TWO[i & 1], m.src, m.t + " · " + m.a, true)); exit("music");
   door(6, "🎬  Our Movies", "cinema"); MUSEUM.movies.forEach((m, i) => ex("cinema", i >> 1, TWO[i & 1], m.src, m.t, true)); exit("cinema");
   door(7, "🎨  My Art, for you", "art"); art.forEach((m, i) => ex("art", i >> 1, TWO[i & 1], m.src, m.cap)); exit("art");
@@ -1302,7 +1305,7 @@ const MIMG = {}; const mimg = src => { if (!MIMG[src]){ const im = new Image(); 
 MEX.forEach(e => mimg(e.src));
 const mv = { room: null, pos: 0, cam: 0, fade: 0, fdir: 0, from: null, cubeAt: 0 };
 let mhits = [];
-function roomW(r){ return MROOM[r].segs.length * STR - GAP; }
+function roomW(r){ return MROOM[r].end || MROOM[r].segs.length * STR - GAP; }
 const JOIN = { "mu_gallery|mu_gallery": "gal_gal", "mu_gallery|mu_door": "gal_door", "mu_door|mu_door": "door_door", "mu_music|mu_music": "mus", "mu_cinema|mu_cinema": "cin", "mu_art|mu_art": "art" };
 function drawMuseum(t){
   const stop = MSTOPS[Math.min(S.mu || 0, MSTOPS.length - 1)], s = PX, vw = W / s;
@@ -1337,7 +1340,7 @@ function drawMuseum(t){
     ctx.save(); ctx.font = `bold ${Math.round(34 * s)}px Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = "#4a2a08"; ctx.fillText(st.label, cx, Y(72)); ctx.fillStyle = "rgba(255,240,190,.35)"; ctx.fillText(st.label, cx - 1, Y(71)); ctx.restore(); });
   // exit doorway at the end of each department
-  if (R.exit){ const ex = X(MX(R.segs.length - 1, 1180)), top = Y(R.wall[0] + 40), bot = Y(R.feet - 40), w = 150 * s;
+  if (R.exit){ const ex = X(exitX(mv.room)), top = Y(R.wall[0] + 40), bot = Y(R.feet - 40), w = 150 * s;
     const gr = ctx.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(1, "#f3b25a");
     ctx.fillStyle = "#2a1606"; ctx.fillRect(ex - w / 2 - 10 * s, top - 10 * s, w + 20 * s, bot - top + 10 * s);
     ctx.fillStyle = gr; ctx.globalAlpha = .9; ctx.fillRect(ex - w / 2, top, w, bot - top); ctx.globalAlpha = 1;
