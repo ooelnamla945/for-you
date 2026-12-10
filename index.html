@@ -1171,7 +1171,7 @@ function resize(){
 }
 addEventListener("resize", resize);
 const GAP = 400, STR = SEG.w + GAP;   // AI-painted wall strip between two paintings (assets/fill/*.png, 400 px plus feathered overlap on each side)
-const FILL = {}; ["hall_hall","hall_final","gal_gal","gal_door","door_door","mus","cin","art"].forEach(n => { const im = new Image(); im.src = "assets/fill/" + n + ".png"; FILL[n] = im; });
+const FILL = {}; ["hall_hall","hall_final","gal_gal","gal_door","door_door","mus","cin","art"].forEach(n => { const im = new Image(); im.src = "assets/fill/" + n + ".webp"; FILL[n] = im; });
 const FILLOV = { gal_gal: 66, gal_door: 56, door_door: 66, mus: 86, cin: 86, art: 96 };   // Omar's own painted joins span from 624 px before the gap
 function drawFill(n, segX, s){ const im = FILL[n]; if (!im || !im.complete || !im.naturalWidth) return; const fw = im.naturalWidth * SEG.h / im.naturalHeight, ov = FILLOV[n] || (fw - GAP) / 2; ctx.drawImage(im, Math.floor(segX + (SEG.w - ov) * s), 0, Math.ceil(fw * s) + 1, H); }
 const doorX = i => i * STR + (SEG.doorCx - SEG.crop);   // door centers in world px
