@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v27";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v28";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1480,6 +1480,24 @@ addEventListener("keydown", e => { if (e.key === "Escape") $("hideBtn").click();
 
 /* ================== BOOT ================== */
 resize();
+$("lbclose").onclick = () => $("lb").classList.remove("on");
+$("lclose").onclick = () => { clearTimeout(cubeTimer); $("cube").classList.remove("on"); };
+$("ltext").onclick = () => { // tap to show the whole letter at once
+  clearTimeout(cubeTimer); const lt = $("ltext"), paras = MUSEUM.letter.concat([MUSEUM.signed]);
+  lt.innerHTML = paras.map((t, k) => `<p dir="auto" class="${k === 0 ? "lhead" : k === paras.length - 2 ? "lend" : k === paras.length - 1 ? "lsign" : ""}"></p>`).join("");
+  [...lt.children].forEach((p, k) => p.textContent = paras[k]);
+};
+if (solo){
+  $("skipBtn").style.display = "block";
+  const items = CONFIG.doors.map((n, i) => [`Door ${i + 1} · ${n}`, { play: 1, at: i }])
+    .concat([["Golden door (100 🚀)", { at: 5 }], ["Museum · start", { mu: 0 }],
+      ["Museum · Songs", { mu: MSTOPS.findIndex(x => x.to === "music") }], ["Museum · Movies", { mu: MSTOPS.findIndex(x => x.to === "cinema") }],
+      ["Museum · My Art", { mu: MSTOPS.findIndex(x => x.to === "art") }], ["Museum · Glass cube 💌", { mu: MSTOPS.length - 2 }]]);
+  $("skipList").innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join("");
+  $("skipList").querySelectorAll("button").forEach(b => b.onclick = () => { $("skipMenu").classList.remove("on"); mv.room = null; museumHold = 0; act({ t: "jump", ...items[+b.dataset.i][1] }); });
+  $("skipBtn").onclick = () => $("skipMenu").classList.add("on");
+  $("skipNo").onclick = () => $("skipMenu").classList.remove("on");
+}
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
 $("rsNo").onclick = () => $("restartAsk").classList.remove("on");
 $("rsYes").onclick = () => { $("restartAsk").classList.remove("on"); act({ t: "restart" }); };
