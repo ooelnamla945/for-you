@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v21";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v22";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1162,7 +1162,7 @@ function drawRocket(ctx, x, y, s){ // tiny gold rocket coin
 // World coordinates are the painting's own pixels; the screen scale fits the painting's height.
 const cv = $("cv"), ctx = cv.getContext("2d");
 let W, H, PX, view = { cam: 0, pos: 0, walking: false, frame: 0 }, flyers = [], lastFx = null, doorOpen = 0;
-const BG = {}; ["hall", "hall_final", "hedge", "cobble", "lair"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
+const BG = {}; ["hw0", "hw1", "hw2", "hw3", "hw4", "hw5", "hedge", "cobble", "lair"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
 const SEG = { crop: 56, w: 1536 - 112, h: 1024, doorCx: 768, floorY: 515, feetY: 770, signY: 120 };
 function resize(){
   const r = cv.getBoundingClientRect(); const d = window.devicePixelRatio || 1;
@@ -1193,7 +1193,7 @@ function drawWorld(t){
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   const first = Math.floor(view.cam / SEG.w) - 1, last = Math.ceil((view.cam + W / s) / SEG.w) + 1;
   for (let i = Math.max(0, first); i <= Math.min(5, last); i++){
-    const im = BG[i === 5 ? "hall_final" : "hall"]; if (!im.complete || !im.naturalWidth) continue;
+    const im = BG["hw" + i];   // pre-joined segments: neighbours are mirrored or blended so there is no seam if (!im.complete || !im.naturalWidth) continue;
     const x = (i * SEG.w - view.cam) * s;
     ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H);
     drawDoorState(i, x, s, t);
@@ -1270,13 +1270,13 @@ let shownRockets = null;
 // A hall of memories: the chat screenshot first, then our moments, then a door into each department
 // (songs, movies, my art) that we walk through and step out of, and last the glass cube with the letter.
 const MROOM = {
-  hall:   { segs: ["mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_gallery","mu_door","mu_door","mu_door","mu_door"], feet: 800, wall: [100, 410] },
-  music:  { segs: ["mu_music","mu_music","mu_music"], feet: 830, wall: [80, 430], exit: true },
-  cinema: { segs: ["mu_cinema","mu_cinema","mu_cinema"], feet: 800, wall: [95, 465], exit: true },
-  art:    { segs: ["mu_art","mu_art","mu_art"], feet: 840, wall: [135, 470], exit: true },
+  hall:   { segs: [0,1,2,3,4,5,6,7,8].map(i => "muh" + i), feet: 800, wall: [100, 410] },
+  music:  { segs: ["mum0","mum1","mum2"], feet: 830, wall: [80, 430], exit: true },
+  cinema: { segs: ["muc0","muc1","muc2"], feet: 800, wall: [95, 465], exit: true },
+  art:    { segs: ["mua0","mua1","mua2"], feet: 840, wall: [135, 470], exit: true },
   final:  { segs: ["mu_final"], feet: 985 }
 };
-["mu_gallery","mu_door","mu_music","mu_cinema","mu_art","mu_final"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
+["muh0","muh1","muh2","muh3","muh4","muh5","muh6","muh7","muh8","mum0","mum1","mum2","muc0","muc1","muc2","mua0","mua1","mua2","mu_final"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
 const MX = (seg, px) => seg * SEG.w + (px - SEG.crop);             // room x of a painting x in segment seg
 const TWO = [420, 1116];
 const MEX = [], MSTOPS = [];
