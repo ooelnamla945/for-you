@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v33";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v34";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -1289,6 +1289,7 @@ const exitX = r => MROOM[r].segs.length === 4 ? MX(3, 430) : MX(MROOM[r].segs.le
 const TWO = [420, 1116];
 // handwritten lines on the music-room wall between covers (after the 2nd and the 4th song)
 const MOVIE_NOTES = { 1: "I never understood the appeal of romantic films before I fell for you.", 3: "Then, it felt like every romantic scene was a reflection of something I wish to experience with you.", 5: "Now, every love story feels like a role play of us in a different storyline." };
+const ART_NOTES = { 1: "You are my inspiration, my favourite work of art...", 3: "the kind of beauty...", 5: "My Mona Lisa." };
 const SONG_NOTES = { 1: "You are my favorite melody. The voice of heaven's angels.", 3: "Even the sweetest song I ever heard was you just talking. I wanna hear your voice for the rest of my life." };
 const MEX = [], MSTOPS = [];
 (function buildMuseum(){
@@ -1302,7 +1303,8 @@ const MEX = [], MSTOPS = [];
     if (SONG_NOTES[i]) MSTOPS.push({ room: "music", x: MX(i >> 1, 1480) + GAP / 2, kind: "note", text: SONG_NOTES[i] }); }); exit("music");
   door(6, "🎬  Our Movies", "cinema"); MUSEUM.movies.forEach((m, i) => { ex("cinema", i >> 1, TWO[i & 1], m.src, m.t, true);
     if (MOVIE_NOTES[i]) MSTOPS.push({ room: "cinema", x: MX(i >> 1, 1480) + GAP / 2, kind: "note", text: MOVIE_NOTES[i], w: 250 }); }); exit("cinema");
-  door(7, "🎨  My Art, for you", "art"); art.forEach((m, i) => ex("art", i >> 1, TWO[i & 1], m.src, m.cap)); exit("art");
+  door(7, "🎨  My Art, for you", "art"); art.forEach((m, i) => { ex("art", i >> 1, TWO[i & 1], m.src, m.cap);
+    if (ART_NOTES[i]) MSTOPS.push({ room: "art", x: MX(i >> 1, 1480) + GAP / 2, kind: "note", text: ART_NOTES[i], dark: true }); }); exit("art");
   door(8, "💌  For you", "final");
   MSTOPS.push({ room: "final", x: MX(0, 768), kind: "cube" });
 })();
@@ -1342,13 +1344,13 @@ function drawMuseum(t){
   // handwritten notes on the wall (music room)
   MSTOPS.forEach((st, k) => { if (st.kind !== "note" || st.room !== mv.room) return;
     const cx = X(st.x); if (cx < -300 * s || cx > W + 300 * s) return;
-    const here = MSTOPS[S.mu || 0] === st, fs = Math.round((st.w ? 34 : 40) * s), maxW = (st.w || 340) * s;
+    const here = MSTOPS[S.mu || 0] === st, fs = Math.round((st.w ? 34 : st.dark ? 48 : 40) * s), maxW = (st.w || 340) * s;
     ctx.save(); ctx.font = `700 ${fs}px "Dancing Script","Segoe Script",cursive,Georgia,serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     const words = st.text.split(" "), lines = []; let ln = "";
     words.forEach(w => { const tr = ln ? ln + " " + w : w; if (ctx.measureText(tr).width > maxW && ln){ lines.push(ln); ln = w; } else ln = tr; }); lines.push(ln);
     const lh = fs * 1.25, y0 = Y(250) - (lines.length - 1) * lh / 2;
-    ctx.shadowColor = `rgba(255,205,120,${here ? .95 : .6})`; ctx.shadowBlur = (here ? 22 + 6 * Math.sin(t / 400) : 12) * s;
-    ctx.fillStyle = "#ffe7b0"; lines.forEach((l, j) => ctx.fillText(l, cx, y0 + j * lh));
+    ctx.shadowColor = st.dark ? `rgba(255,190,200,${here ? .95 : .5})` : `rgba(255,205,120,${here ? .95 : .6})`; ctx.shadowBlur = (here ? 22 + 6 * Math.sin(t / 400) : 12) * s;
+    ctx.fillStyle = st.dark ? "#8b1e3f" : "#ffe7b0"; lines.forEach((l, j) => ctx.fillText(l, cx, y0 + j * lh));
     ctx.shadowBlur = 0; ctx.restore(); });
   // door plaques in the hall
   if (mv.room === "hall") MSTOPS.forEach(st => { if (st.kind !== "door") return;
@@ -1360,7 +1362,7 @@ function drawMuseum(t){
     const gr = ctx.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(1, "#f3b25a");
     ctx.fillStyle = "#2a1606"; ctx.fillRect(ex - w / 2 - 10 * s, top - 10 * s, w + 20 * s, bot - top + 10 * s);
     ctx.fillStyle = gr; ctx.globalAlpha = .9; ctx.fillRect(ex - w / 2, top, w, bot - top); ctx.globalAlpha = 1;
-    ctx.font = `bold ${Math.round(30 * s)}px Georgia,serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff3d6"; ctx.fillText("↩ Back to the hall", ex, top - 24 * s); }
+    ctx.font = `bold ${Math.round(30 * s)}px Georgia,serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff3d6"; ctx.shadowColor = "rgba(40,20,10,.9)"; ctx.shadowBlur = 8 * s; ctx.fillText("↩ Back to the hall", ex, top - 24 * s); ctx.shadowBlur = 0; }
   // framed pieces
   mhits = [];
   MEX.forEach(e => { if (e.room !== mv.room) return; const cx = X(e.x); if (cx < -500 * s || cx > W + 500 * s) return;
