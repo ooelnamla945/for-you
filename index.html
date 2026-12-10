@@ -210,7 +210,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v19";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v20";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -735,22 +735,27 @@ GAMES.Codenames = {
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
     const cnt = w => g.key.filter((k, i) => k === w + "-ok" && g.found[i]).length;
+    // The first to have all 5 agents found wins, but the game goes on until the other player's agents are found too.
+    // Then every card still face-down flips over, and the board stays until someone taps "Back to the hallway".
+    const fin = w => cnt(w) === 5;
+    const finishAll = () => { g.done = true; g.clue = null; if (!g.winner) g.winner = cnt("host") > cnt("guest") ? "host" : "guest"; };
     const endTurn = () => {
       g.clue = null; g.picks = 0;
-      if (cnt(g.giver) === 5){ g.done = true; g.winner = g.giver; return; }
+      ["host", "guest"].forEach(w => { if (fin(w) && !g.winner) g.winner = w; });
+      if (fin("host") && fin("guest")) return finishAll();
       const o = g.giver === "host" ? "guest" : "host";
-      if (g.left[o] > 0) g.giver = o; else if (g.left[g.giver] <= 0){ g.done = true; g.winner = cnt("host") > cnt("guest") ? "host" : "guest"; }
+      const canGive = w => !fin(w) && (g.winner || g.left[w] > 0);   // after a win, the other player gets unlimited hints
+      if (canGive(o)) g.giver = o; else if (!canGive(g.giver)) finishAll();
     };
     if (a.k === "clue"){
-      if (by !== g.giver || g.clue || g.left[by] <= 0) return false;
+      if (by !== g.giver || g.clue || (g.left[by] <= 0 && !g.winner)) return false;
       const w = String(a.w || "").trim().replace(/\s+/g, " ").slice(0, 120), n = Math.max(1, Math.min(5, a.n | 0)); if (!w) return false;
-      g.clue = { w, n }; g.left[by]--; return;
+      g.clue = { w, n }; if (!g.winner) g.left[by]--; return;
     }
     if (a.k === "pick"){
       if (by === g.giver || !g.clue || g.found[a.i] || g.miss.includes(a.i)) return false;
       if (g.key[a.i] === by + "-ok"){   // the guesser hit one of their OWN agents: it's revealed for them, turn ends
         g.found[a.i] = true; g.flash = { i: a.i, ok: false, v: S.v };
-        if (cnt(by) === 5){ g.done = true; g.winner = by; return; }
         endTurn(); return; }
       if (g.key[a.i] === g.giver + "-ok"){ g.found[a.i] = true; g.picks++; g.flash = { i: a.i, ok: true, v: S.v };
         if (cnt(g.giver) === 5 || g.picks >= g.clue.n + 1) endTurn(); }
@@ -764,31 +769,33 @@ GAMES.Codenames = {
   view(el){
     const g = S.game, mine = me(), col = w => w === "host" ? "#3d7be0" : "#e86aa6";
     const cnt = w => g.key.filter((k, i) => k === w + "-ok" && g.found[i]).length;
-    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${cnt("host")}/5 · ${g.left.host} clues</span><br><span style="color:#ffb3d6">${CONFIG.guestName} ${cnt("guest")}/5 · ${g.left.guest} clues</span></div>`;
-    if (g.done){
-      el.innerHTML = `${sc}<h2 class="qq">🕵️ ${nameOf(g.winner)}'s words were found first!</h2><p style="text-align:center">+${CONFIG.reward} 🚀</p><button id="cnend">Back to the hallway</button>`;
-      $("cnend").onclick = () => act({ t: "game", k: "end" }); return;
-    }
-    const giving = g.giver === mine;
+    const lab = w => cnt(w) === 5 ? (g.winner === w ? "🏆 all found" : "✓ all found") : `${cnt(w)}/5${g.winner ? "" : ` · ${g.left[w]} clues`}`;
+    const sc = `<div class="qs"><span style="color:#8fc0ff">${CONFIG.hostName} ${lab("host")}</span><br><span style="color:#ffb3d6">${CONFIG.guestName} ${lab("guest")}</span></div>`;
+    const giving = g.giver === mine && !g.done;
     let head;
-    if (!g.clue) head = giving ? `<p class="qw">Your turn: give a hint for your ✓ cards (any length, a word or a whole sentence). Avoid the ✗ ones!</p>
+    if (g.done) head = `<h2 class="qq">🕵️ ${nameOf(g.winner)} won Codenames! +${CONFIG.reward} 🚀</h2><button id="cnend">Back to the hallway</button>`;
+    else if (!g.clue) head = giving ? `<p class="qw">Your turn: give a hint for your ✓ cards (any length, a word or a whole sentence). Avoid the ✗ ones!</p>
         <div class="row"><input id="cnw" placeholder="Your hint" autocomplete="off" dir="auto" maxlength="120"><input id="cnn" type="number" min="1" max="5" value="2" style="max-width:70px;flex:none"><button id="cngo">Give</button></div>`
       : `<p class="qw">Waiting for ${nameOf(g.giver)}'s clue…</p>`;
     else head = `<div class="clue" dir="auto" style="${g.clue.w.length > 18 ? "font-size:19px" : ""}">“${g.clue.w.replace(/</g, "&lt;")}” · ${g.clue.n}</div>
       <p class="qw">${giving ? `${nameOf(other())} is guessing… (${g.picks} found)` : `Tap ${nameOf(g.giver)}'s cards. Up to ${g.clue.n + 1} picks, ${g.picks} found.`}</p>
       ${!giving && g.picks >= 1 ? `<button id="cnstop" style="background:#2c244b">Stop guessing</button>` : ""}`;
+    if (!g.done && g.winner && !g.clue) head = `<p class="qw">🏆 ${nameOf(g.winner)} found all their agents first! Now let's find ${nameOf(g.giver)}'s too.</p>` + head;
     // cards like the board game: a word card until it's guessed, then it flips to an agent (owner's color) or an innocent
     const fresh = GAMES.Codenames._fv !== S.v; GAMES.Codenames._fv = S.v;
-    el.innerHTML = `${sc}${head}<div class="cngrid">${g.order.map(i => {
-      const f = g.found[i], k = g.key[i], owner = k.split("-")[0], missed = g.miss.includes(i), up = f || missed;
+    el.innerHTML = `${sc}${head}<div class="cngrid">${g.order.map((i, j) => {
+      const k = g.key[i], owner = k.split("-")[0], ag = k.endsWith("-ok");
+      const f = g.found[i] || (g.done && ag), missed = g.miss.includes(i) || (g.done && !ag), up = f || missed;
       const mark = !up && k === mine + "-ok" ? "ok" : !up && k === mine + "-no" ? "no" : "";
-      const flip = up && fresh && g.flash && g.flash.i === i && g.flash.v >= S.v - 1;
+      const flip = up && fresh && ((g.flash && g.flash.i === i && g.flash.v >= S.v - 1) || (g.done && !g.found[i] && !g.miss.includes(i)));
       const w = CN.words[i].replace(/</g, "&lt;");
-      return `<button data-i="${i}" class="cn ${up ? "up " + (f ? owner : "inno") : ""} ${mark}${flip ? " flip" : ""}" ${up ? "disabled" : ""}>
+      const late = g.done && !g.found[i] && !g.miss.includes(i);
+      return `<button data-i="${i}" class="cn ${up ? "up " + (f ? owner : "inno") : ""} ${mark}${flip ? " flip" : ""}" ${up ? "disabled" : ""} ${late && flip ? `style="animation-delay:${(j * 0.09).toFixed(2)}s;animation-fill-mode:backwards"` : ""}>
         ${up ? `<span class="ph" style="background-image:url(assets/cn/${g.img ? g.img[i] : "inno1"}.jpg)"></span><span class="tag" dir="rtl">${f ? (owner === "host" ? "🕵️‍♂️ " : "🕵️‍♀️ ") : "😇 "}${w}</span>`
              : `<span class="hole"></span><span class="mir" dir="rtl">${w}</span><span class="wd${CN.words[i].length > 9 ? " long" : ""}" dir="rtl">${w}</span>${mark ? `<span class="km">${mark === "ok" ? "✓" : "✗"}</span>` : ""}`}</button>`;
     }).join("")}</div>`;
-    el.querySelectorAll(".cn").forEach(b => b.onclick = () => { if (!giving && g.clue) act({ t: "game", k: "pick", i: +b.dataset.i }); });
+    if ($("cnend")) $("cnend").onclick = () => act({ t: "game", k: "end" });
+    el.querySelectorAll(".cn").forEach(b => b.onclick = () => { if (!giving && g.clue && !g.done) act({ t: "game", k: "pick", i: +b.dataset.i }); });
     if ($("cngo")){ const go = () => act({ t: "game", k: "clue", w: $("cnw").value, n: +$("cnn").value }); $("cngo").onclick = go; $("cnw").onkeydown = e => { if (e.key === "Enter") go(); }; }
     if ($("cnstop")) $("cnstop").onclick = () => act({ t: "game", k: "stop" });
   }
