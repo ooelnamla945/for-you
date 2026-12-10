@@ -1170,7 +1170,10 @@ function resize(){
   PX = H / SEG.h;   // screen px per painting px
 }
 addEventListener("resize", resize);
-const doorX = i => i * SEG.w + (SEG.doorCx - SEG.crop);   // door centers in world px
+const GAP = 400, STR = SEG.w + GAP;   // AI-painted wall strip between two paintings (assets/fill/*.png, 448 px with 24 px feathered edges)
+const FILL = {}; ["hall_hall","hall_final","gal_gal","gal_door","door_door","mus","cin","art"].forEach(n => { const im = new Image(); im.src = "assets/fill/" + n + ".png"; FILL[n] = im; });
+function drawFill(n, segX, s){ const im = FILL[n]; if (!im || !im.complete || !im.naturalWidth) return; ctx.drawImage(im, Math.floor(segX + (SEG.w - 24) * s), 0, Math.ceil((GAP + 48) * s) + 1, H); }
+const doorX = i => i * STR + (SEG.doorCx - SEG.crop);   // door centers in world px
 const CHAR_PX = 285;                                         // character height in painting px
 function L(){
   const s = PX, cx = (view.pos - view.cam) * s, feet = SEG.feetY * s, u = s * 7;
@@ -1191,15 +1194,16 @@ function drawWorld(t){
   const s = PX;
   ctx.fillStyle = "#1b1230"; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  const first = Math.floor(view.cam / SEG.w) - 1, last = Math.ceil((view.cam + W / s) / SEG.w) + 1;
+  const first = Math.floor(view.cam / STR) - 1, last = Math.ceil((view.cam + W / s) / STR) + 1;
   for (let i = Math.max(0, first); i <= Math.min(5, last); i++){
     const im = BG[i === 5 ? "hall_final" : "hall"]; if (!im.complete || !im.naturalWidth) continue;
-    const x = (i * SEG.w - view.cam) * s;
+    const x = (i * STR - view.cam) * s;
     ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H);
+    if (i > 0) drawFill(i === 5 ? "hall_final" : "hall_hall", x - STR * s, s);
     drawDoorState(i, x, s, t);
   }
   // beyond the golden door: fade to dark
-  const endX = (6 * SEG.w - view.cam) * s; if (endX < W){ ctx.fillStyle = "#1b1230"; ctx.fillRect(endX, 0, W - endX, H); }
+  const endX = (5 * STR + SEG.w - view.cam) * s; if (endX < W){ ctx.fillStyle = "#1b1230"; ctx.fillRect(endX, 0, W - endX, H); }
   // the pair
   const P = L(), u = P.u, ch = CHAR_PX * s;
   const wf = view.walking ? (view.frame ? "walk2" : "walk1") : null;
@@ -1256,7 +1260,7 @@ function launchRockets(from, to, n){
 }
 function unlockAnim(){
   const P = L(), s = PX;
-  const dx = (5 * SEG.w + 768 - SEG.crop - view.cam) * s, dy = 430 * s;
+  const dx = (5 * STR + 768 - SEG.crop - view.cam) * s, dy = 430 * s;
   for (const x0 of [P.host, P.guest]) for (let i = 0; i < 10; i++) flyers.push({ p: -i * 0.1, x0, y0: P.head, x1: dx, y1: dy });
   shownRockets = { ...S.rockets }; const t0 = performance.now();
   const tick = () => { const t = (performance.now() - t0) / 1000; const f = Math.min(1, t / 2);
@@ -1277,7 +1281,7 @@ const MROOM = {
   final:  { segs: ["mu_final"], feet: 985 }
 };
 ["mu_gallery","mu_door","mu_music","mu_cinema","mu_art","mu_final"].forEach(n => { const im = new Image(); im.src = "assets/bg/" + n + ".jpg"; BG[n] = im; });
-const MX = (seg, px) => seg * SEG.w + (px - SEG.crop);             // room x of a painting x in segment seg
+const MX = (seg, px) => seg * STR + (px - SEG.crop);             // room x of a painting x in segment seg
 const TWO = [420, 1116];
 const MEX = [], MSTOPS = [];
 (function buildMuseum(){
@@ -1297,7 +1301,8 @@ const MIMG = {}; const mimg = src => { if (!MIMG[src]){ const im = new Image(); 
 MEX.forEach(e => mimg(e.src));
 const mv = { room: null, pos: 0, cam: 0, fade: 0, fdir: 0, from: null, cubeAt: 0 };
 let mhits = [];
-function roomW(r){ return MROOM[r].segs.length * SEG.w; }
+function roomW(r){ return MROOM[r].segs.length * STR - GAP; }
+const JOIN = { "mu_gallery|mu_gallery": "gal_gal", "mu_gallery|mu_door": "gal_door", "mu_door|mu_door": "door_door", "mu_music|mu_music": "mus", "mu_cinema|mu_cinema": "cin", "mu_art|mu_art": "art" };
 function drawMuseum(t){
   const stop = MSTOPS[Math.min(S.mu || 0, MSTOPS.length - 1)], s = PX, vw = W / s;
   if (!mv.room){ mv.room = stop.room; mv.pos = stop.x - (stop.room === "final" ? 0 : 160); mv.cam = mv.pos - vw / 2; mv.fade = 1; mv.fdir = -1; }
@@ -1321,8 +1326,9 @@ function drawMuseum(t){
   ctx.fillStyle = "#120b20"; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   R.segs.forEach((n, i) => { const im = BG[n]; if (!im.complete || !im.naturalWidth) return;
-    const x = (i * SEG.w - mv.cam) * s; if (x > W || x + SEG.w * s < 0) return;
+    const x = (i * STR - mv.cam) * s; if (x > W || x + STR * s < 0) return;
     ctx.drawImage(im, SEG.crop, 0, SEG.w, SEG.h, Math.floor(x), 0, Math.ceil(SEG.w * s) + 1, H); });
+  R.segs.forEach((n, i) => { if (i === 0) return; const x = ((i - 1) * STR - mv.cam) * s; if (x > W || x + 2 * STR * s < 0) return; drawFill(JOIN[R.segs[i - 1] + "|" + n], x, s); });
   const X = rx => (rx - mv.cam) * s, Y = py => py * s;
   // door plaques in the hall
   if (mv.room === "hall") MSTOPS.forEach(st => { if (st.kind !== "door") return;
