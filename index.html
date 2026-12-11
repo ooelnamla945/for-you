@@ -20,6 +20,8 @@
   input{font:18px "Courier New",monospace;padding:10px;width:100%;max-width:320px;border-radius:6px;border:0}
   #status{position:fixed;top:6px;left:8px;font-size:12px;opacity:.8;z-index:6}
   @keyframes pulse{50%{box-shadow:0 0 0 8px #e86aa600,0 6px 18px #0008}}
+  #modeBtn{position:fixed;top:4px;right:146px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a;display:none;opacity:.55}
+  #modeBtn.on{opacity:1;background:#7a4fd6;border-bottom-color:#3d2775;box-shadow:0 0 10px #b48cff}
   #skipBtn{position:fixed;top:4px;right:98px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a;display:none}
   #skipMenu .ask button{display:block;width:100%;margin:5px 0;padding:9px}
   #restartBtn{position:fixed;top:4px;right:52px;z-index:6;padding:6px 10px;font-size:14px;background:#2c244b;border-bottom-color:#15102a}
@@ -122,6 +124,7 @@
 <div id="status"></div>
 <button id="hideBtn" title="hide">✕</button>
 <button id="skipBtn" title="skip (test)">⏭</button>
+<button id="modeBtn" title="shuffle mode">🔀</button>
 <button id="restartBtn" title="start over">↺</button>
 <div id="skipMenu" class="screen" style="background:rgba(10,6,20,.88);z-index:7"><div class="ask" style="max-height:88vh;overflow:auto"><h3>⏭ Skip to…</h3><div id="skipList"></div><button id="skipNo" style="background:#2c244b">Cancel</button></div></div>
 <div id="restartAsk" class="screen" style="background:rgba(10,6,20,.85);z-index:7"><div class="ask"><h3>Start over?</h3><p>Both of you go back to the first door with 50 🚀 each. All progress is lost.</p><div class="row"><button id="rsNo" style="background:#2c244b">Cancel</button><button id="rsYes" style="background:#c0392b">Restart</button></div></div></div>
@@ -164,13 +167,14 @@ const fresh = () => ({
   rockets: { host: CONFIG.startRockets, guest: CONFIG.startRockets },
   results: [],        // winner per door: "host" | "guest"
   game: null,         // per-game shared state (filled by each mini-game)
-  fx: null            // last effect to animate {kind, from, to, n, id}
+  fx: null,           // last effect to animate {kind, from, to, n, id}
+  shuffle: false      // 🔀 button: random questions / words / world countries / films
 });
 let S = fresh();
 const params = new URLSearchParams(location.search.replace(/[?&]+/g, "&"));   // tolerate typos like "&?solo=1"
 const room = params.get("room");
 const solo = params.has("solo");
-const SHUFFLE = params.get("mode") === "shuffle";   // second mode: random questions / words / world countries (host link decides)
+S.shuffle = params.get("mode") === "shuffle";       // &mode=shuffle still starts in shuffle; the 🔀 button toggles it
 let role = solo ? "guest" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
 let peer = null, conn = null;
 const me = () => role, other = () => (role === "host" ? "guest" : "host");
@@ -194,7 +198,7 @@ function apply(a, by){ // host only
   S.v++; save(); send({ type: "state", S }); render();
 }
 function save(){ if (role === "host") localStorage.setItem("bday_state_" + (room||"solo"), JSON.stringify(S)); }
-function load(){ try{ const j = localStorage.getItem("bday_state_" + (room||"solo")); if (j) S = JSON.parse(j); }catch(e){} }
+function load(){ try{ const j = localStorage.getItem("bday_state_" + (room||"solo")); if (j){ const sh = S.shuffle; S = JSON.parse(j); if (sh) S.shuffle = true; } }catch(e){} }
 
 // Two phones on different networks (Qatar ↔ Egypt, mobile data) usually can't see each other directly,
 // so besides STUN we add a TURN relay. Open Relay's static-auth server takes time-limited credentials
@@ -213,14 +217,14 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v38";   // shown on screen so we can tell which version a phone is running
-const tag = () => " · room " + roomCode() + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD;
+const BUILD = "v39";   // shown on screen so we can tell which version a phone is running
+const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
   load();
   if (solo){
-    const sw = () => { status("solo · you: " + nameOf(role) + " · bot: " + nameOf(other()) + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); };
+    const sw = () => { status("solo · you: " + nameOf(role) + " · bot: " + nameOf(other()) + " · " + BUILD); };
     $("status").onclick = () => { role = role === "host" ? "guest" : "host"; bot.key = null; sw(); render(); };
     sw(); render(); setInterval(botTick, 700); return;
   }
@@ -236,7 +240,7 @@ async function startHost(){
       c.on("open", () => {
         const old = conn; conn = c; lastSeen = Date.now();
         if (old && old !== c) try{ old.close(); }catch(e){}
-        status("💞 connected" + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); send({ type: "state", S });
+        status("💞 connected" + " · " + BUILD); send({ type: "state", S });
         if (!old) toast(CONFIG.guestName + " is here!");
       });
       c.on("data", m => { if (conn === c) lastSeen = Date.now(); if (m.type === "act") apply(m.a, "guest"); });
@@ -293,7 +297,7 @@ async function startGuest(){
     if (tries > 3){ tries = 0; return fresh(); }  // keeps failing: start over with a new peer
     const c = conn = peer.connect(roomId(), { reliable: true });
     timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 12000);
-    c.on("open", () => { if (conn !== c) return; clearTimeout(timer); tries = 0; last = Date.now(); status("💞 connected" + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); });
+    c.on("open", () => { if (conn !== c) return; clearTimeout(timer); tries = 0; last = Date.now(); status("💞 connected" + " · " + BUILD); });
     c.on("data", m => {
       if (conn !== c) return; last = Date.now();
       if (m.type === "ping"){ try{ c.send({ type: "pong" }); }catch(e){} return; }
@@ -369,7 +373,7 @@ function reducer(a, by){
   switch (a.t){
     case "restart": {          // Omar only: back to the first door, 50 rockets each
       if (by !== "host" && !solo) return false;
-      const v = S.v; S = fresh(); S.v = v; S.fx = { kind: "restart", id: v }; return;
+      const v = S.v, sh = S.shuffle; S = fresh(); S.v = v; S.shuffle = sh; S.fx = { kind: "restart", id: v }; return;
     }
     case "walk":
       if (!canWalk()) return false;
@@ -382,6 +386,11 @@ function reducer(a, by){
       }
       if (S.rockets.host + S.rockets.guest < 100) return false;
       S.fx = { kind: "unlock", id: S.v }; S.scene = "museum"; S.mu = 0; return;
+    case "mode": {             // 🔀 button (both players): switch mode; an open game restarts with the new content
+      S.shuffle = !S.shuffle; S.fx = { kind: "mode", id: S.v };
+      if (S.scene === "game"){ const g = GAMES[CONFIG.doors[S.at]]; S.game = g ? g.init() : {}; }
+      return;
+    }
     case "jump": {             // skip to any point (⏭ menu, both versions)
       const d = Math.max(0, Math.min(5, a.at | 0));
       S.results = CONFIG.doors.map((_, i) => i < d ? (i % 2 ? "host" : "guest") : null).slice(0, 5);
@@ -458,7 +467,7 @@ function shuffleQuiz(){
 function quizNewQ(g){ g.ans = { host: null, guest: null }; g.first = null; g.reveal = false; g.opts = shuffle([0, 1, 2, 3]); }
 
 GAMES.Quiz = {
-  init(){ const sh = SHUFFLE ? shuffleQuiz() : {}, g = { i: 0, list: (sh.qs || QUIZ).map((_, i) => i), bonus: false, bi: 0, score: { host: 0, guest: 0 }, done: false, ...sh }; quizNewQ(g); return g; },
+  init(){ const sh = S.shuffle ? shuffleQuiz() : {}, g = { i: 0, list: (sh.qs || QUIZ).map((_, i) => i), bonus: false, bi: 0, score: { host: 0, guest: 0 }, done: false, ...sh }; quizNewQ(g); return g; },
   reduce(a, by){
     const g = S.game;
     if (a.k === "ans"){
@@ -560,7 +569,7 @@ const WORLD_BY_K = Object.fromEntries(WORLD.map(c => [c.k, c]));
 const CL = g => g.cs ? g.cs.map(k => WORLD_BY_K[k]) : COUNTRIES;   // shuffle mode keeps its 10 world countries in the state
 const clueHTML = (t, c) => t === "FLAG" ? `<span class="flagclue">العلم: <img src="assets/flags/${c.k.toLowerCase()}.svg" alt=""></span>` : t;
 GAMES.Countries = {
-  init(){ return { i: 0, clue: 0, owner: {}, tries: [], done: false, ...(SHUFFLE ? { cs: shuffle(WORLD.map(c => c.k)).slice(0, 10) } : {}) }; },
+  init(){ return { i: 0, clue: 0, owner: {}, tries: [], done: false, ...(S.shuffle ? { cs: shuffle(WORLD.map(c => c.k)).slice(0, 10) } : {}) }; },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
     const c = CL(g)[g.i];
@@ -721,7 +730,7 @@ function movieRight(mv, s){
 }
 GAMES.Movies = {
   init(){ const g = { i: 0, hint: 0, owner: [], tries: [], done: false };
-    if (SHUFFLE) g.ms = MOVIE_POOL.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 7);
+    if (S.shuffle) g.ms = MOVIE_POOL.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 7);
     return g; },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
@@ -777,7 +786,7 @@ const CN = {
 // The clue giver hints at their ✓ words; the other player taps cards. Anything not a ✓ of the giver ends the turn.
 GAMES.Codenames = {
   init(){
-    const words = SHUFFLE ? shuffle(CN_POOL).slice(0, 20) : null, W = words || CN.words;
+    const words = S.shuffle ? shuffle(CN_POOL).slice(0, 20) : null, W = words || CN.words;
     const idx = shuffle(W.map((_, i) => i)), key = [];
     idx.forEach((i, k) => key[i] = ["host-ok", "host-no", "guest-ok", "guest-no"][Math.floor(k / 5)]);
     const ag = shuffle([1,2,3,4,5,6,7,8,9,10]), inn = shuffle([1,2,3,4,5,6,7,8,9,10]), img = [];
@@ -1482,11 +1491,13 @@ function bar(btns){
   btns.forEach(([label, fn, dis]) => { const e = document.createElement("button"); e.textContent = label; e.disabled = !!dis; e.onclick = fn; b.appendChild(e); });
 }
 function render(){
+  $("modeBtn").classList.toggle("on", !!S.shuffle); $("modeBtn").title = S.shuffle ? "shuffle mode: ON" : "shuffle mode: off";
   // effects (both devices animate the same fx once)
   if (S.fx && (!lastFx || lastFx !== S.fx.id)){
     lastFx = S.fx.id;
     if (S.fx.kind === "unlock"){ unlockAnim(); }
     if (S.fx.kind === "restart"){ museumHold = 0; view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2; toast("Fresh start ✨"); }
+    if (S.fx.kind === "mode") toast(S.shuffle ? "🔀 Shuffle mode ON" : "Classic mode ✨");
     if (S.fx.kind === "jump"){ museumHold = 0; mv.room = null; view.pos = doorX(S.at); view.cam = view.pos - (W / PX) / 2; }
     if (S.fx.kind === "rockets"){ if (S.fx.n){ launchRockets(S.fx.from, S.fx.to, S.fx.n); toast(`${nameOf(S.fx.to)} wins +${S.fx.n} 🚀`); } else toast(`💛 ${S.rockets.host} / ${S.rockets.guest} 🚀`, 2500); }
   }
@@ -1566,6 +1577,7 @@ if (role){
   $("skipList").innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}</button>`).join("");
   $("skipList").querySelectorAll("button").forEach(b => b.onclick = () => { $("skipMenu").classList.remove("on"); mv.room = null; museumHold = 0; act({ t: "jump", ...items[+b.dataset.i][1] }); });
   $("skipBtn").onclick = () => $("skipMenu").classList.add("on");
+  $("modeBtn").style.display = "block"; $("modeBtn").onclick = () => act({ t: "mode" });
   $("skipNo").onclick = () => $("skipMenu").classList.remove("on");
 }
 $("restartBtn").onclick = () => $("restartAsk").classList.add("on");
