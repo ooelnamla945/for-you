@@ -213,7 +213,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v36";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v37";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -342,7 +342,7 @@ function botPlan(){   // returns [situationKey, delayMs, action] or null
     return [`co${g.i}.${g.clue}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: c.ar } : null];
   }
   if (name === "Movies" && !g.done){
-    const mv = MOVIES[g.i], p = [0.12, 0.3, 0.55][g.hint] || 0.55;
+    const mv = MV(g)[g.i], p = [0.12, 0.3, 0.55][g.hint] || 0.55;
     return [`mv${g.i}.${g.hint}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: mv.name } : null];
   }
   return null;
@@ -706,18 +706,27 @@ const MOVIES = [
 ];
 function lev(a, b){ const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
   for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+const mvN = s => { let x = normName(s); if (x.startsWith("ذا") && x.length > 5) x = x.slice(2); if (x.startsWith("the") && x.length > 6) x = x.slice(3); return x; };
+const MPOOL_AL = Object.fromEntries(MOVIE_POOL.map(m => [m.name, m.al]));
+const mvAl = mv => (MPOOL_AL[mv.name] || []).concat(mv.al.map(mvN));
+const MV = g => g.ms ? g.ms.map(i => MOVIE_POOL[i]) : MOVIES;   // shuffle mode keeps its random films in the state
 function movieRight(mv, s){
-  const n = normName(s); if (n.length < 3) return false;
-  return mv.al.some(a => { const x = normName(a); if (n === x || ("ال" + n) === x || n === ("ال" + x)) return true;
-    if (x.length >= 8 && n.length >= 6 && x.startsWith(n.slice(0, Math.max(6, x.length - 4)))) return true;    // close enough start
-    return lev(n, x) <= Math.max(1, Math.floor(x.length * 0.2)); });
+  const n = mvN(s); if (n.length < 3) return false;
+  const mine = mvAl(mv); if (mine.includes(n)) return true;
+  if (MOVIE_POOL.some(m => m.name !== mv.name && m.al.includes(n))) return false;   // that's exactly another film
+  return mine.some(x => ("ال" + n) === x || n === ("ال" + x)
+    || (x.length >= 8 && n.length >= 6 && x.startsWith(n.slice(0, Math.max(6, x.length - 4))))   // close enough start
+    || (x.length >= 5 && n.includes(x))                                                          // "film X" etc.
+    || lev(n, x) <= Math.max(1, Math.floor(x.length * 0.2)));
 }
 GAMES.Movies = {
-  init(){ return { i: 0, hint: 0, owner: [], tries: [], done: false }; },
+  init(){ const g = { i: 0, hint: 0, owner: [], tries: [], done: false };
+    if (SHUFFLE) g.ms = MOVIE_POOL.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 10);
+    return g; },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
-    const mv = MOVIES[g.i];
-    const next = () => { g.i++; g.hint = 0; g.tries = []; if (g.i >= MOVIES.length) g.done = true; };
+    const mv = MV(g)[g.i];
+    const next = () => { g.i++; g.hint = 0; g.tries = []; if (g.i >= MV(g).length) g.done = true; };
     if (a.k === "guess"){
       const txt = String(a.txt || "").slice(0, 60).trim(); if (!txt) return false;
       if (movieRight(mv, txt)){ g.owner[g.i] = by; g.last = { i: g.i, by }; next(); } else g.tries.push({ by, txt });
@@ -734,20 +743,20 @@ GAMES.Movies = {
     if (g.done){
       const tie = n("host") === n("guest"), w = movieWinner(g);
       el.innerHTML = `${sc}<h2 class="qq">🎬 That's a wrap!</h2>
-        <div class="mlist">${MOVIES.map((m, i) => `<div><span class="mst">${m.st}</span> ${m.name} <b style="color:${g.owner[i] === "host" ? "#8fc0ff" : g.owner[i] === "guest" ? "#ffb3d6" : "#888"}">${g.owner[i] === "none" ? "–" : "●"}</b></div>`).join("")}</div>
+        <div class="mlist">${MV(g).map((m, i) => `<div><span class="mst">${m.st}</span> ${m.name} <b style="color:${g.owner[i] === "host" ? "#8fc0ff" : g.owner[i] === "guest" ? "#ffb3d6" : "#888"}">${g.owner[i] === "none" ? "–" : "●"}</b></div>`).join("")}</div>
         <p style="text-align:center"><b>${tie ? "It's a tie, so the birthday girl wins! 🎂" : nameOf(w) + " guessed more movies!"}</b> +${CONFIG.reward} 🚀</p>
         <button id="mend">Back to the path</button>`;
       $("mend").onclick = () => act({ t: "game", k: "end" });
       return;
     }
-    const mv = MOVIES[g.i], keep = $("min"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
+    const mv = MV(g)[g.i], keep = $("min"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
     const fresh = GAMES.Movies._shown !== g.i; GAMES.Movies._shown = g.i;
-    el.innerHTML = `${sc}<div class="qc">Movie ${g.i + 1} of ${MOVIES.length}</div>
+    el.innerHTML = `${sc}<div class="qc">Movie ${g.i + 1} of ${MV(g).length}</div>
       <div class="stickers${fresh ? " anim" : ""}">${[...new Intl.Segmenter().segment(mv.st)].map((s, k) => `<span style="animation-delay:${k * 0.12}s">${s.segment}</span>`).join("")}</div>
       <div class="qc" style="font-size:16px;opacity:1">${mv.hints.slice(0, g.hint).map((h, k) => (k ? "⭐ " : "📅 ") + h).join(" &nbsp; ")}</div>
       <div class="row"><input id="min" placeholder="Type the movie…" autocomplete="off"><button id="mgo">Guess</button></div>
       <div class="tries">${g.tries.slice(-4).map(t => `<span style="color:${t.by === "host" ? "#8fc0ff" : "#ffb3d6"}">✗ ${t.txt.replace(/</g, "&lt;")}</span>`).join(" ")}</div>
-      ${g.last ? `<p class="qw">${g.last.by === "none" ? "That one was" : "✓ " + nameOf(g.last.by) + " got"} ${MOVIES[g.last.i].name}!</p>` : ""}
+      ${g.last ? `<p class="qw">${g.last.by === "none" ? "That one was" : "✓ " + nameOf(g.last.by) + " got"} ${MV(g)[g.last.i].name}!</p>` : ""}
       ${g.hint < mv.hints.length ? `<button id="mhint" style="background:#2c244b">Hint</button>` : `<button id="mskip" style="background:#2c244b">Give up on this one</button>`}`;
     const inp = $("min"); inp.value = typed; if (focused) inp.focus();
     const go = () => { if (inp.value.trim()){ act({ t: "game", k: "guess", txt: inp.value }); inp.value = ""; } };
