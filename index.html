@@ -217,7 +217,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v40";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v41";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -921,7 +921,7 @@ function genMaze(){
 }
 GAMES.Maze = {
   init(){ const m = genMaze(), g = { ...m, x: 1, y: 1, px: 1, py: 1, ask: null, wrong: 0, nextQ: 0, fire: null, reached: false };
-    if (S.shuffle) g.mq = shuffle(MAZE_YEARS.slice()).slice(0, MAZE_PUZZLES.length).map(([q, y], i) => ({ q, a: [y], len: 4, num: true, fire: i === 1 }));
+    if (S.shuffle) g.mq = shuffle(MAZE_YEARS.slice()).slice(0, MAZE_PUZZLES.length).map(([q, y], i) => { const a = [].concat(y); return { q, a, len: Math.max(...a.map(x => x.length)), num: true, fire: i === 1 }; });
     return g; },
   reduce(a, by){
     const g = S.game;
