@@ -217,7 +217,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v41";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v42";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -938,6 +938,9 @@ GAMES.Maze = {
       const nz = v => String(v).toLowerCase().normalize("NFKD").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[^a-z0-9\u0600-\u06ff]/g, "");
       const guess = nz(a.txt); if (!guess) return false;
       const P = MQ(g)[g.gates[g.ask].q], ok = P.a.some(x => nz(x) === guess);
+      if (!ok && g.mq && P.num && /^\d+$/.test(guess)){   // shuffle: tell her if the number is higher or lower
+        const n = +guess, near = P.a.map(Number).sort((x, y) => Math.abs(x - n) - Math.abs(y - n))[0];
+        g.gates[g.ask].dir = n < near ? "up" : "down"; g.gates[g.ask].last = guess; }
       if (ok){ g.gates[g.ask].open = true; g.ask = null; }
       else if (P.fire){ g.fire = { v: S.v, fx: g.x, fy: g.y }; g.x = g.px; g.y = g.py; g.ask = null; }   // 🔥 and one step back
       else g.wrong++;
@@ -963,6 +966,7 @@ GAMES.Maze = {
       ui.innerHTML = `<div class="puz"><b>🔒 Locked chest · ${opened} opened so far</b><p dir="rtl" style="font-size:19px">${p.q}</p>
         ${canMove ? `<div class="row" style="justify-content:center"><input id="mzin" class="boxes${g.wrong ? " wrong" : ""}" autocomplete="off" maxlength="${p.len}" placeholder="${"X".repeat(p.len)}" ${p.num ? `inputmode="numeric"` : `autocapitalize="characters"`} style="width:${p.len * 1.6 + 1}em;flex:none"><button id="mzgo">Unlock</button></div>` : `<p>${CONFIG.guestName} is thinking…</p>`}
         ${g.wrong ? `<p style="color:#ff6b6b">✗ ${p.num ? "Wrong number" : "Wrong answer"}</p>` : ""}
+        ${g.gates[g.ask].dir ? `<p dir="rtl" style="color:#ffd76b;font-size:17px">${g.gates[g.ask].dir === "up" ? "⬆️ الرقم أعلى من" : "⬇️ الرقم أقل من"} ${g.gates[g.ask].last}</p>` : ""}
         ${canMove ? `<button id="mzx" style="background:#2c244b">Back</button>` : ""}</div>`;
       if (canMove){ const inp = $("mzin"); inp.value = typed; inp.focus();
         const go = () => { if (inp.value.trim()) act({ t: "game", k: "solve", txt: inp.value }); };
