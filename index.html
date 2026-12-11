@@ -42,6 +42,7 @@
   .qo{display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px;align-self:center}
   .qw{text-align:center;min-height:1.4em}
   .clues{font-size:17px;line-height:1.4;padding-left:22px;margin:6px 0}.clues li{margin:6px 0}
+  .flagclue{display:inline-flex;align-items:center;gap:8px}.flagclue img{height:44px;border:2px solid #fff;border-radius:3px;box-shadow:0 2px 8px #0008}
   .row{display:flex;gap:8px;width:100%;max-width:420px;align-self:center}.row input{flex:1;max-width:none}
   .tries{text-align:center;margin:8px 0;min-height:1.2em;font-size:14px}
   .stickers{font-size:40px;text-align:center;margin:18px 0;letter-spacing:4px;line-height:1.3}
@@ -142,6 +143,7 @@
 </div>
 
 <script src="peerjs.min.js"></script>
+<script src="shuffle.js"></script>
 <script>
 /* ================== CONFIG (edit me) ================== */
 const CONFIG = {
@@ -168,6 +170,7 @@ let S = fresh();
 const params = new URLSearchParams(location.search.replace(/[?&]+/g, "&"));   // tolerate typos like "&?solo=1"
 const room = params.get("room");
 const solo = params.has("solo");
+const SHUFFLE = params.get("mode") === "shuffle";   // second mode: random questions / words / world countries (host link decides)
 let role = solo ? "guest" : (params.get("as") === "host" ? "host" : (room ? "guest" : null));
 let peer = null, conn = null;
 const me = () => role, other = () => (role === "host" ? "guest" : "host");
@@ -210,14 +213,14 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v35";   // shown on screen so we can tell which version a phone is running
-const tag = () => " · room " + roomCode() + " · " + BUILD;
+const BUILD = "v36";   // shown on screen so we can tell which version a phone is running
+const tag = () => " · room " + roomCode() + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
 async function startHost(){
   load();
   if (solo){
-    const sw = () => { status("solo · you: " + nameOf(role) + " · bot: " + nameOf(other()) + " · " + BUILD); };
+    const sw = () => { status("solo · you: " + nameOf(role) + " · bot: " + nameOf(other()) + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); };
     $("status").onclick = () => { role = role === "host" ? "guest" : "host"; bot.key = null; sw(); render(); };
     sw(); render(); setInterval(botTick, 700); return;
   }
@@ -233,7 +236,7 @@ async function startHost(){
       c.on("open", () => {
         const old = conn; conn = c; lastSeen = Date.now();
         if (old && old !== c) try{ old.close(); }catch(e){}
-        status("💞 connected · " + BUILD); send({ type: "state", S });
+        status("💞 connected" + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); send({ type: "state", S });
         if (!old) toast(CONFIG.guestName + " is here!");
       });
       c.on("data", m => { if (conn === c) lastSeen = Date.now(); if (m.type === "act") apply(m.a, "guest"); });
@@ -290,7 +293,7 @@ async function startGuest(){
     if (tries > 3){ tries = 0; return fresh(); }  // keeps failing: start over with a new peer
     const c = conn = peer.connect(roomId(), { reliable: true });
     timer = setTimeout(() => { if (conn === c && !c.open) connect(); }, 12000);
-    c.on("open", () => { if (conn !== c) return; clearTimeout(timer); tries = 0; last = Date.now(); status("💞 connected · " + BUILD); });
+    c.on("open", () => { if (conn !== c) return; clearTimeout(timer); tries = 0; last = Date.now(); status("💞 connected" + (SHUFFLE ? " · 🔀 shuffle" : "") + " · " + BUILD); });
     c.on("data", m => {
       if (conn !== c) return; last = Date.now();
       if (m.type === "ping"){ try{ c.send({ type: "pong" }); }catch(e){} return; }
@@ -324,7 +327,7 @@ function botPlan(){   // returns [situationKey, delayMs, action] or null
   if (name === "Codenames" && !g.done){
     const unf = k => g.key.map((x, i) => x === k && !g.found[i] ? i : -1).filter(i => i >= 0);
     if (g.giver === B && !g.clue){
-      const w = CN.words[unf(B + "-ok")[0]] || "";
+      const w = (g.words || CN.words)[unf(B + "-ok")[0]] || "";
       return [`cg${S.v}`, rnd(2500, 4500), { t: "game", k: "clue", w: `بتبدأ بحرف "${w[0] || "؟"}" و فيها ${[...w.replace(/\s/g, "")].length} حروف`, n: 1 }];
     }
     if (g.giver !== B && g.clue){
@@ -335,7 +338,7 @@ function botPlan(){   // returns [situationKey, delayMs, action] or null
     }
   }
   if (name === "Countries" && !g.done){
-    const c = COUNTRIES[g.i], p = [0.12, 0.3, 0.55][g.clue] || 0.55;
+    const c = CL(g)[g.i], p = [0.12, 0.3, 0.55, 0.7][g.clue] || 0.7;
     return [`co${g.i}.${g.clue}`, rnd(9000, 15000), Math.random() < p ? { t: "game", k: "guess", txt: c.ar } : null];
   }
   if (name === "Movies" && !g.done){
@@ -379,8 +382,7 @@ function reducer(a, by){
       }
       if (S.rockets.host + S.rockets.guest < 100) return false;
       S.fx = { kind: "unlock", id: S.v }; S.scene = "museum"; S.mu = 0; return;
-    case "jump": {             // solo test only: skip to any point
-      if (!solo) return false;
+    case "jump": {             // skip to any point (⏭ menu, both versions)
       const d = Math.max(0, Math.min(5, a.at | 0));
       S.results = CONFIG.doors.map((_, i) => i < d ? (i % 2 ? "host" : "guest") : null).slice(0, 5);
       S.rockets = { host: 50, guest: 50 }; S.game = null; S.fx = { kind: "jump", id: S.v };
@@ -444,11 +446,19 @@ const QUIZ_BONUS = [
   ["سؤال إضافي · سينما", "مين بطل فيلم «الإرهاب والكباب» (1992)؟", "عادل إمام", "أحمد زكي", "محمود عبد العزيز", "نور الشريف"]
 ];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const quizQ = g => (g.bonus ? QUIZ_BONUS : QUIZ)[g.list[g.i]];
+const quizQ = g => (g.bonus ? (g.qb || QUIZ_BONUS) : (g.qs || QUIZ))[g.list[g.i]];
+// shuffle mode: 15 random questions (4 medicine, 4 anime, 3 cinema, 4 songs) + 3 spare tie-breakers, stored in the game state
+function shuffleQuiz(){
+  const ANIME = ["هجوم العمالقة", "بوكو نو هيرو", "ون بيس", "ديث نوت"];
+  const by = f => shuffle(QBANK.filter(f)), med = by(q => q[0] === "طب"), ani = by(q => ANIME.includes(q[0])), cin = by(q => q[0] === "سينما"), son = by(q => q[0] === "أغاني");
+  const qs = shuffle([...med.splice(0, 4), ...ani.splice(0, 4), ...cin.splice(0, 3), ...son.splice(0, 4)]);
+  const qb = shuffle([...med, ...ani, ...cin, ...son]).slice(0, 3).map(q => ["سؤال إضافي · " + q[0], ...q.slice(1)]);
+  return { qs, qb };
+}
 function quizNewQ(g){ g.ans = { host: null, guest: null }; g.first = null; g.reveal = false; g.opts = shuffle([0, 1, 2, 3]); }
 
 GAMES.Quiz = {
-  init(){ const g = { i: 0, list: QUIZ.map((_, i) => i), bonus: false, bi: 0, score: { host: 0, guest: 0 }, done: false }; quizNewQ(g); return g; },
+  init(){ const sh = SHUFFLE ? shuffleQuiz() : {}, g = { i: 0, list: (sh.qs || QUIZ).map((_, i) => i), bonus: false, bi: 0, score: { host: 0, guest: 0 }, done: false, ...sh }; quizNewQ(g); return g; },
   reduce(a, by){
     const g = S.game;
     if (a.k === "ans"){
@@ -464,7 +474,7 @@ GAMES.Quiz = {
       if (!last){ g.i++; quizNewQ(g); return; }
       if (g.score.host !== g.score.guest){ g.done = true; g.reveal = false; return; }
       // tie: go to (next) bonus question
-      g.bonus = true; g.list = [g.bi % QUIZ_BONUS.length]; g.bi++; g.i = 0; quizNewQ(g); return;
+      g.bonus = true; g.list = [g.bi % (g.qb || QUIZ_BONUS).length]; g.bi++; g.i = 0; quizNewQ(g); return;
     }
     if (a.k === "end"){ if (!g.done) return false; return reducer({ t: "finish", winner: g.score.host > g.score.guest ? "host" : "guest" }); }
     return false;
@@ -478,7 +488,7 @@ GAMES.Quiz = {
       $("qend").onclick = () => act({ t: "game", k: "end" });
       return;
     }
-    const q = quizQ(g), total = g.bonus ? "tie-breaker" : `${g.i + 1}/${QUIZ.length}`;
+    const q = quizQ(g), total = g.bonus ? "tie-breaker" : `${g.i + 1}/${(g.qs || QUIZ).length}`;
     el.innerHTML = `${sc}<div class="qc" dir="rtl">${q[0]} · ${total}</div><h2 class="qq" dir="rtl">${q[1]}</h2><div class="qo"></div><p class="qw"></p>`;
     const box = el.querySelector(".qo");
     g.opts.forEach(o => {
@@ -533,6 +543,7 @@ const COUNTRY_LIST = [
   ["أذربيجان","Azerbaijan"],["جورجيا","Georgia"],["أرمينيا","Armenia"],["باكستان","Pakistan"],["الهند","India"],["الصين","China"],["اليابان","Japan"],
   ["كوريا الجنوبية","South Korea","Korea"],["ماليزيا","Malaysia"],["إندونيسيا","Indonesia"],["أمريكا","USA","United States","America"],["البرازيل","Brazil"]
 ];
+WORLD.forEach(c => { if (!COUNTRY_LIST.some(x => x[0] === c.ar)) COUNTRY_LIST.push([c.ar, c.name]); });
 function suggestCountries(q){
   const n = normName(q); if (!n) return [];
   const strip = x => x.startsWith("ال") ? x.slice(2) : x;
@@ -545,12 +556,15 @@ const normName = s => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^the\s+/, "").replace(/[^a-z\u0600-\u06ff]/g, "");
 const isRight = (c, s) => { const n = normName(s); return n && c.al.some(a => { const x = normName(a); return n === x || ("ال" + n) === x || n === ("ال" + x); }); };
 
+const WORLD_BY_K = Object.fromEntries(WORLD.map(c => [c.k, c]));
+const CL = g => g.cs ? g.cs.map(k => WORLD_BY_K[k]) : COUNTRIES;   // shuffle mode keeps its 10 world countries in the state
+const clueHTML = (t, c) => t === "FLAG" ? `<span class="flagclue">العلم: <img src="assets/flags/${c.k.toLowerCase()}.svg" alt=""></span>` : t;
 GAMES.Countries = {
-  init(){ return { i: 0, clue: 0, owner: {}, tries: [], done: false }; },
+  init(){ return { i: 0, clue: 0, owner: {}, tries: [], done: false, ...(SHUFFLE ? { cs: shuffle(WORLD.map(c => c.k)).slice(0, 10) } : {}) }; },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
-    const c = COUNTRIES[g.i];
-    const nextCountry = () => { g.i++; g.clue = 0; g.tries = []; if (g.i >= COUNTRIES.length) g.done = true; };
+    const c = CL(g)[g.i];
+    const nextCountry = () => { g.i++; g.clue = 0; g.tries = []; if (g.i >= CL(g).length) g.done = true; };
     if (a.k === "guess"){
       const txt = String(a.txt || "").slice(0, 40).trim(); if (!txt) return false;
       if (isRight(c, txt)){ g.owner[c.k] = by; g.last = { k: c.k, by }; nextCountry(); }
@@ -569,9 +583,16 @@ GAMES.Countries = {
       el.innerHTML = `${sc}<canvas id="mapcv"></canvas><div id="cbody"></div>`;
     } else el.querySelector(".qs").outerHTML = sc;
     const body = el.querySelector("#cbody");
-    drawMap(el.querySelector("#mapcv"), g);
+    (g.cs ? drawWorldMap : drawMap)(el.querySelector("#mapcv"), g);
     if (g.done){
       const w = countryWinner(g), tie = n("host") === n("guest");
+      if (!body.dataset.done && g.cs){
+        body.dataset.done = 1;
+        body.innerHTML = `<h2 class="qq" dir="rtl">🌍 خلصنا اللفة حوالين العالم!</h2>
+          <p style="text-align:center" dir="rtl"><b>${tie ? `تعادل، يبقى صاحبة عيد الميلاد تكسب! 🎂` : `${nameOf(w)} عرف دول أكتر!`}</b> +${CONFIG.reward} 🚀</p>
+          <button id="cend">Back to the path</button>`;
+        $("cend").onclick = () => act({ t: "game", k: "end" });
+      }
       if (!body.dataset.done){
         body.dataset.done = 1;
         body.innerHTML = `<h2 class="qq" dir="rtl">💚 دي الدول اللي بينا</h2>
@@ -582,14 +603,14 @@ GAMES.Countries = {
       }
       return;
     }
-    const c = COUNTRIES[g.i];
+    const c = CL(g)[g.i];
     const keep = body.querySelector("#cin"), typed = keep ? keep.value : "", focused = document.activeElement === keep;
-    body.innerHTML = `<div class="qc" dir="rtl">الدولة ${g.i + 1} من ${COUNTRIES.length}</div>
-      <ol class="clues" dir="rtl" style="padding-left:0;padding-right:22px">${c.clues.slice(0, g.clue + 1).map(t => `<li>${t}</li>`).join("")}</ol>
+    body.innerHTML = `<div class="qc" dir="rtl">الدولة ${g.i + 1} من ${CL(g).length}</div>
+      <ol class="clues" dir="rtl" style="padding-left:0;padding-right:22px">${c.clues.slice(0, g.clue + 1).map(t => `<li>${clueHTML(t, c)}</li>`).join("")}</ol>
       <div class="row" dir="rtl"><input id="cin" placeholder="اكتب أول حروف الدولة…" autocomplete="off" dir="auto"><button id="cgo">جاوب</button></div>
       <div class="sugg" id="csug" dir="rtl"></div>
       <div class="tries">${g.tries.slice(-4).map(t => `<span style="color:${t.by === "host" ? "#8fc0ff" : "#ffb3d6"}">✗ ${t.txt.replace(/</g, "&lt;")}</span>`).join(" ")}</div>
-      ${g.last && g.last.by !== "none" ? `<p class="qw">✓ ${nameOf(g.last.by)} عرف ${COUNTRIES.find(x => x.k === g.last.k).ar}!</p>` : g.last ? `<p class="qw">كانت ${COUNTRIES.find(x => x.k === g.last.k).ar}.</p>` : ""}
+      ${g.last && g.last.by !== "none" ? `<p class="qw">✓ ${nameOf(g.last.by)} عرف ${CL(g).find(x => x.k === g.last.k).ar}!</p>` : g.last ? `<p class="qw">كانت ${CL(g).find(x => x.k === g.last.k).ar}.</p>` : ""}
       ${g.clue < c.clues.length - 1 ? `<button id="cmore" dir="rtl" style="background:#2c244b">تلميح كمان</button>` : `<button id="cskip" dir="rtl" style="background:#2c244b">استسلم في دي</button>`}`;
     const inp = $("cin"); inp.value = typed; if (focused) inp.focus();
     const go = () => { if (inp.value.trim()){ act({ t: "game", k: "guess", txt: inp.value }); inp.value = ""; } };
@@ -606,6 +627,24 @@ GAMES.Countries = {
 function countryWinner(g){
   const h = Object.values(g.owner).filter(x => x === "host").length, s = Object.values(g.owner).filter(x => x === "guest").length;
   return h > s ? "host" : "guest";   // a tie goes to the birthday girl
+}
+// shuffle mode: the whole world; guessed countries light up in the guesser's colour (tiny ones get a dot)
+function drawWorldMap(cv, g){
+  const M = WORLD_MAP, cols = M.cols, rows = M.rows, wpx = Math.min(cv.parentElement.clientWidth || 360, 560);
+  const s = wpx / cols, d = window.devicePixelRatio || 1;
+  cv.width = Math.round(cols * s * d); cv.height = Math.round(rows * s * d); cv.style.width = cols * s + "px"; cv.style.height = rows * s + "px";
+  cv.style.alignSelf = "center"; cv.style.flex = "none"; cv.style.margin = "8px 0";
+  const x = cv.getContext("2d"); x.scale(d, d);
+  x.fillStyle = "#1d3b6e"; x.fillRect(0, 0, cols * s, rows * s);
+  const list = CL(g), col = k => { const o = g.owner[k]; return o === "host" ? "#3d7be0" : o === "guest" ? "#e86aa6" : o === "none" ? "#8a84a8" : null; };
+  const byCh = {}; WORLD.forEach((c, i) => byCh[M.chars[i]] = c.k);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+    const ch = M.grid[r][c]; if (ch === ".") continue;
+    const k = byCh[ch]; x.fillStyle = (k && list.some(z => z.k === k) && col(k)) || "#4a4466";
+    x.fillRect(c * s, r * s, s + .5, s + .5);
+  }
+  list.forEach(c => { const o = col(c.k); if (!o || !c.at) return;
+    x.fillStyle = o; x.strokeStyle = "#fff"; x.lineWidth = 1.2; x.beginPath(); x.arc(c.at[0] * s, c.at[1] * s, Math.max(3, s * 1.4), 0, 7); x.fill(); x.stroke(); });
 }
 function drawMap(cv, g){
   const cols = MAP.cols, rows = MAP.rows, wpx = cv.parentElement.clientWidth || 360;
@@ -729,11 +768,12 @@ const CN = {
 // The clue giver hints at their ✓ words; the other player taps cards. Anything not a ✓ of the giver ends the turn.
 GAMES.Codenames = {
   init(){
-    const idx = shuffle(CN.words.map((_, i) => i)), key = [];
+    const words = SHUFFLE ? shuffle(CN_POOL).slice(0, 20) : null, W = words || CN.words;
+    const idx = shuffle(W.map((_, i) => i)), key = [];
     idx.forEach((i, k) => key[i] = ["host-ok", "host-no", "guest-ok", "guest-no"][Math.floor(k / 5)]);
     const ag = shuffle([1,2,3,4,5,6,7,8,9,10]), inn = shuffle([1,2,3,4,5,6,7,8,9,10]), img = [];
     key.forEach((k, i) => img[i] = k.endsWith("-ok") ? "agent" + ag.pop() : "inno" + inn.pop());
-    return { order: shuffle(CN.words.map((_, i) => i)), key, img, found: CN.words.map(() => false), miss: [], giver: "host", clue: null, left: { host: CN.clues, guest: CN.clues }, picks: 0, done: false, winner: null };
+    return { ...(words ? { words } : {}), order: shuffle(W.map((_, i) => i)), key, img, found: W.map(() => false), miss: [], giver: "host", clue: null, left: { host: CN.clues, guest: CN.clues }, picks: 0, done: false, winner: null };
   },
   reduce(a, by){
     const g = S.game; if (g.done && a.k !== "end") return false;
@@ -791,11 +831,11 @@ GAMES.Codenames = {
       const f = g.found[i] || (g.done && ag), missed = g.miss.includes(i) || (g.done && !ag), up = f || missed;
       const mark = !up && k === mine + "-ok" ? "ok" : !up && k === mine + "-no" ? "no" : "";
       const flip = up && fresh && ((g.flash && g.flash.i === i && g.flash.v >= S.v - 1) || (g.done && !g.found[i] && !g.miss.includes(i)));
-      const w = CN.words[i].replace(/</g, "&lt;");
+      const w = (g.words || CN.words)[i].replace(/</g, "&lt;");
       const late = g.done && !g.found[i] && !g.miss.includes(i);
       return `<button data-i="${i}" class="cn ${up ? "up " + (f ? owner : "inno") : ""} ${mark}${flip ? " flip" : ""}" ${up ? "disabled" : ""} ${late && flip ? `style="animation-delay:${(j * 0.09).toFixed(2)}s;animation-fill-mode:backwards"` : ""}>
         ${up ? `<span class="ph" style="background-image:url(assets/cn/${g.img ? g.img[i] : "inno1"}.jpg)"></span><span class="tag" dir="rtl">${f ? (owner === "host" ? "🕵️‍♂️ " : "🕵️‍♀️ ") : "😇 "}${w}</span>`
-             : `<span class="hole"></span><span class="mir" dir="rtl">${w}</span><span class="wd${CN.words[i].length > 9 ? " long" : ""}" dir="rtl">${w}</span>${mark ? `<span class="km">${mark === "ok" ? "✓" : "✗"}</span>` : ""}`}</button>`;
+             : `<span class="hole"></span><span class="mir" dir="rtl">${w}</span><span class="wd${(g.words || CN.words)[i].length > 9 ? " long" : ""}" dir="rtl">${w}</span>${mark ? `<span class="km">${mark === "ok" ? "✓" : "✗"}</span>` : ""}`}</button>`;
     }).join("")}</div>`;
     if ($("cnend")) $("cnend").onclick = () => act({ t: "game", k: "end" });
     el.querySelectorAll(".cn").forEach(b => b.onclick = () => { if (!giving && g.clue && !g.done) act({ t: "game", k: "pick", i: +b.dataset.i }); });
@@ -1508,7 +1548,7 @@ $("ltext").onclick = () => { // tap to show the whole letter at once
   lt.innerHTML = paras.map((t, k) => `<p dir="auto" class="${k === 0 ? "lhead" : k === paras.length - 2 ? "lend" : k === paras.length - 1 ? "lsign" : ""}"></p>`).join("");
   [...lt.children].forEach((p, k) => p.textContent = paras[k]);
 };
-if (solo){
+if (role){
   $("skipBtn").style.display = "block";
   const items = CONFIG.doors.map((n, i) => [`Door ${i + 1} · ${n}`, { play: 1, at: i }])
     .concat([["Golden door (100 🚀)", { at: 5 }], ["Museum · start", { mu: 0 }],
