@@ -217,7 +217,7 @@ async function iceServers(){
 }
 const roomCode = () => String(room || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const roomId = () => CONFIG.peerPrefix + roomCode();
-const BUILD = "v39";   // shown on screen so we can tell which version a phone is running
+const BUILD = "v40";   // shown on screen so we can tell which version a phone is running
 const tag = () => " · room " + roomCode() + " · " + BUILD;
 async function newPeer(id){ const cfg = { config: { iceServers: await iceServers() }, debug: 1 }; return id ? new Peer(id, cfg) : new Peer(cfg); }
 
@@ -872,6 +872,7 @@ const MAZE_PUZZLES = [   // asked in this order, at whichever gate she reaches n
   { q: "إيه الجروب اللي عرفنا منه بعض؟ (أول 3 حروف)", a: ["aot"], len: 3 },
   { q: "إيه اسم الجروب اللي خلانا نرجع لبعض؟", a: ["onc"], len: 3 }
 ];
+const MQ = g => g.mq || MAZE_PUZZLES;   // shuffle mode keeps its 5 random year questions in the state
 const MZ = 23, MC = 11; // odd grid size; the villain waits on the center cell (11,11)
 function carveMaze(){
   // "growing tree": half the time continue from the newest cell (long twisty corridors),
@@ -919,7 +920,9 @@ function genMaze(){
   return { w: w.map(r => r.join("")), gates: shuffle(picks).map(([x, y]) => ({ x, y, open: false, q: null })) };
 }
 GAMES.Maze = {
-  init(){ const m = genMaze(); return { ...m, x: 1, y: 1, px: 1, py: 1, ask: null, wrong: 0, nextQ: 0, fire: null, reached: false }; },
+  init(){ const m = genMaze(), g = { ...m, x: 1, y: 1, px: 1, py: 1, ask: null, wrong: 0, nextQ: 0, fire: null, reached: false };
+    if (S.shuffle) g.mq = shuffle(MAZE_YEARS.slice()).slice(0, MAZE_PUZZLES.length).map(([q, y], i) => ({ q, a: [y], len: 4, num: true, fire: i === 1 }));
+    return g; },
   reduce(a, by){
     const g = S.game;
     if (a.k === "move"){
@@ -927,14 +930,14 @@ GAMES.Maze = {
       const [dx, dy] = { u: [0,-1], d: [0,1], l: [-1,0], r: [1,0] }[a.d] || [0, 0];
       const nx = g.x + dx, ny = g.y + dy; if (g.w[ny][nx] === "1") return false;
       const gi = g.gates.findIndex(t => t.x === nx && t.y === ny && !t.open);
-      if (gi >= 0){ const t = g.gates[gi]; if (t.q == null) t.q = g.nextQ++ % MAZE_PUZZLES.length; g.ask = gi; g.wrong = 0; return; }
+      if (gi >= 0){ const t = g.gates[gi]; if (t.q == null) t.q = g.nextQ++ % MQ(g).length; g.ask = gi; g.wrong = 0; return; }
       g.px = g.x; g.py = g.y; g.x = nx; g.y = ny; if (nx === MC && ny === MC) g.reached = true; return;
     }
     if (a.k === "solve"){
       if (g.ask == null) return false;
       const nz = v => String(v).toLowerCase().normalize("NFKD").replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).replace(/[^a-z0-9\u0600-\u06ff]/g, "");
       const guess = nz(a.txt); if (!guess) return false;
-      const P = MAZE_PUZZLES[g.gates[g.ask].q], ok = P.a.some(x => nz(x) === guess);
+      const P = MQ(g)[g.gates[g.ask].q], ok = P.a.some(x => nz(x) === guess);
       if (ok){ g.gates[g.ask].open = true; g.ask = null; }
       else if (P.fire){ g.fire = { v: S.v, fx: g.x, fy: g.y }; g.x = g.px; g.y = g.py; g.ask = null; }   // 🔥 and one step back
       else g.wrong++;
@@ -955,7 +958,7 @@ GAMES.Maze = {
     drawMaze($("mzcv"), g);
     const canMove = me() === "guest" || solo;
     if (g.ask != null){
-      const p = MAZE_PUZZLES[g.gates[g.ask].q], opened = g.gates.filter(t => t.open).length;
+      const p = MQ(g)[g.gates[g.ask].q], opened = g.gates.filter(t => t.open).length;
       const keep = $("mzin"), typed = keep ? keep.value : "";
       ui.innerHTML = `<div class="puz"><b>🔒 Locked chest · ${opened} opened so far</b><p dir="rtl" style="font-size:19px">${p.q}</p>
         ${canMove ? `<div class="row" style="justify-content:center"><input id="mzin" class="boxes${g.wrong ? " wrong" : ""}" autocomplete="off" maxlength="${p.len}" placeholder="${"X".repeat(p.len)}" ${p.num ? `inputmode="numeric"` : `autocapitalize="characters"`} style="width:${p.len * 1.6 + 1}em;flex:none"><button id="mzgo">Unlock</button></div>` : `<p>${CONFIG.guestName} is thinking…</p>`}
